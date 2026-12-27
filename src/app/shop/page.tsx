@@ -1,0 +1,121 @@
+"use client";
+
+import React, { Suspense } from "react";
+import { useSearchParams } from "next/navigation";
+import { Search } from "lucide-react";
+import { useStore } from "@/components/StoreProvider";
+import { ProductCard } from "@/components/ProductCard";
+import type { ProductCategory } from "@/lib/types";
+
+const TABS: { id: "all" | ProductCategory; label: string }[] = [
+  { id: "all", label: "ALL ARCHIVE" },
+  { id: "polaroid-issues", label: "POLAROID ISSUES" },
+  { id: "letter-gifting", label: "LETTER & GIFTING" },
+  { id: "blind-drops", label: "BLIND DROPS" },
+  { id: "posters", label: "POSTERS (A5/A4/A3)" },
+];
+
+function ShopContent() {
+  const { products } = useStore();
+  const searchParams = useSearchParams();
+  const initialCat = (searchParams.get("cat") as "all" | ProductCategory) || "all";
+
+  const [category, setCategory] = React.useState<"all" | ProductCategory>(initialCat);
+  const [query, setQuery] = React.useState("");
+
+  React.useEffect(() => {
+    const paramCat = searchParams.get("cat") as "all" | ProductCategory | null;
+    if (paramCat) setCategory(paramCat);
+  }, [searchParams]);
+
+  const filtered = products.filter((p) => {
+    const matchCat = category === "all" || p.category === category;
+    const q = query.trim().toLowerCase();
+    const matchQuery =
+      !q ||
+      p.title.toLowerCase().includes(q) ||
+      p.code.toLowerCase().includes(q) ||
+      p.subtitle.toLowerCase().includes(q);
+    return matchCat && matchQuery;
+  });
+
+  return (
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
+      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-wire">
+        <div>
+          <span className="stamp-badge mb-3">CATALOG INDEX</span>
+          <h1 className="font-display text-5xl sm:text-6xl tracking-wide uppercase leading-none">
+            THE ARCHIVE
+          </h1>
+          <p className="text-sm text-muted mt-2 max-w-lg">
+            Polaroid issues at ₹25/frame (sets of 9 &amp; 18). Archival prints at
+            A5 ₹45, A4 ₹70, and A3 ₹90.
+          </p>
+        </div>
+
+        <div className="relative w-full md:w-72">
+          <Search className="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="SEARCH CODE OR TITLE..."
+            className="w-full bg-surface border border-wire pl-10 pr-3 py-2.5 font-mono text-[11px] tracking-[0.1em] text-bone placeholder:text-muted/70 focus:outline-none focus:border-bone"
+          />
+        </div>
+      </div>
+
+      {/* Category tabs */}
+      <div className="flex flex-wrap gap-2 py-6">
+        {TABS.map((tab) => {
+          const active = category === tab.id;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => setCategory(tab.id)}
+              className={`px-4 py-2 font-mono text-[10px] tracking-[0.16em] uppercase border transition-colors ${
+                active
+                  ? "bg-stamp text-bone border-stamp"
+                  : "bg-surface text-bone/80 border-wire hover:border-bone"
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+        <span className="ml-auto self-center font-mono text-[10px] tracking-[0.16em] text-muted">
+          {filtered.length} RELEASE(S)
+        </span>
+      </div>
+
+      {filtered.length === 0 ? (
+        <div className="border border-wire bg-surface py-20 text-center space-y-3">
+          <div className="stamp-badge">NO MATCHES</div>
+          <p className="text-sm text-muted">
+            Try clearing your search or switching archive category.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+          {filtered.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function ShopPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="max-w-7xl mx-auto px-6 py-20 font-mono text-xs text-muted">
+          LOADING ARCHIVE...
+        </div>
+      }
+    >
+      <ShopContent />
+    </Suspense>
+  );
+}

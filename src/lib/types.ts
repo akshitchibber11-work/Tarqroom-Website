@@ -1,0 +1,98 @@
+export type ProductCategory =
+  | "polaroid-issues"
+  | "letter-gifting"
+  | "blind-drops"
+  | "posters";
+
+export type ArtVariant =
+  | "midnight-highway"
+  | "raw-cinema"
+  | "red-darkroom"
+  | "static-tv"
+  | "monochrome-roof"
+  | "letter-seal"
+  | "blind-envelope"
+  | "jazz-vinyl"
+  | "concrete-sun"
+  | "after-hours"
+  | "polaroid-grid"
+  | "neon-alley"
+  | "desert-tape"
+  | "analog-heart"
+  | "city-blur";
+
+export interface ProductVariant {
+  id: string;
+  label: string;
+  price: number;
+  unitNote: string;
+}
+
+export interface Product {
+  id: string;
+  slug: string;
+  code: string;
+  title: string;
+  subtitle: string;
+  description: string;
+  category: ProductCategory;
+  art: ArtVariant;
+  accentHex: string;
+  imageUrl?: string; // Used when admin uploads a custom image
+  badge?: string;
+  editionLabel: string;
+  stock: number;
+  featured?: boolean;
+  variants: ProductVariant[];
+}
+
+export interface CartItem {
+  key: string;
+  productId: string;
+  slug: string;
+  code: string;
+  title: string;
+  variantLabel: string;
+  unitPrice: number;
+  qty: number;
+  art: ArtVariant;
+  imageUrl?: string;
+  accentHex: string;
+  giftNote?: string;
+  customMeta?: string;
+}
+
+export type OrderStatus = "CONFIRMED" | "PACKED" | "DISPATCHED";
+
+export interface OrderRecord {
+  id: string;
+  createdAt: string;
+  customerName: string;
+  customerEmail: string;
+  phone: string;
+  city: string;
+  state: string;
+  pinCode: string;
+  itemsSummary: string;
+  itemCount: number;
+  total: number;
+  status: OrderStatus;
+  paymentId: string;
+  trackingCode?: string;
+}
+
+export interface UserSession {
+  name: string;
+  email: string;
+  provider: "google" | "guest";
+  signedInAt: string;
+}
+
+export interface CustomFrame {
+  id: string;
+  src: string;
+  caption: string;
+  dateStamp: string;
+  backNote: string;
+  isSample?: boolean;
+}

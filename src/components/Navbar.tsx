@@ -1,0 +1,137 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { ShoppingBag, User, Menu, X } from "lucide-react";
+import { useStore } from "./StoreProvider";
+
+const NAV_LINKS = [
+  { href: "/shop", label: "ARCHIVE" },
+  { href: "/studio", label: "BUILD ROLL" },
+  { href: "/shop?cat=blind-drops", label: "BLIND DROPS" },
+  { href: "/shop?cat=posters", label: "POSTERS" },
+  { href: "/admin", label: "ADMIN" },
+];
+
+export function Navbar() {
+  const pathname = usePathname();
+  const { cartCount, setCartOpen, setAuthOpen, user } = useStore();
+  const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  return (
+    <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
+      {/* Raw marquee strip */}
+      <div className="bg-bone text-ink overflow-hidden py-1.5 border-b border-ink">
+        <div className="flex whitespace-nowrap animate-marquee font-mono text-[10px] tracking-[0.2em] uppercase font-medium">
+          {[0, 1].map((loop) => (
+            <div key={loop} className="flex items-center gap-8 pr-8">
+              <span>TARQROOM ARCHIVE</span>
+              <span className="text-stamp">●</span>
+              <span>POLAROIDS ₹25 / FRAME</span>
+              <span className="text-stamp">●</span>
+              <span>ISSUE 01 — NOW LIVE</span>
+              <span className="text-stamp">●</span>
+              <span>PAN-INDIA DISPATCH</span>
+              <span className="text-stamp">●</span>
+              <span>FREE SHIPPING ABOVE ₹499</span>
+              <span className="text-stamp">●</span>
+              <span>NO RESTOCKS. NO DISCOUNTS.</span>
+              <span className="text-stamp">●</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Main navigation bar */}
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2.5 group shrink-0">
+          <span className="w-7 h-7 bg-stamp text-bone font-display text-lg flex items-center justify-center leading-none">
+            T
+          </span>
+          <div className="flex flex-col leading-none">
+            <span className="font-display text-2xl tracking-[0.04em] text-bone group-hover:text-stamp transition-colors">
+              TARQROOM
+            </span>
+            <span className="font-mono text-[8px] tracking-[0.26em] text-muted uppercase">
+              POLAROID PUBLISHER
+            </span>
+          </div>
+        </Link>
+
+        <nav className="hidden md:flex items-center gap-6">
+          {NAV_LINKS.map((link) => {
+            const active =
+              link.href !== "/" && pathname === link.href.split("?")[0] && !link.href.includes("?");
+            return (
+              <Link
+                key={link.href}
+                href={link.href}
+                className={`font-mono text-[11px] tracking-[0.16em] uppercase transition-colors ${
+                  active ? "text-stamp" : "text-bone/80 hover:text-bone"
+                }`}
+              >
+                {link.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        <div className="flex items-center gap-2 sm:gap-3">
+          <button
+            onClick={() => setAuthOpen(true)}
+            className="hidden sm:inline-flex items-center gap-2 border border-wire px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-bone/85 hover:border-bone transition-colors"
+            title="Account"
+          >
+            <User className="w-3.5 h-3.5" />
+            <span>{user ? user.name.split(" ")[0] : "SIGN IN"}</span>
+          </button>
+
+          <button
+            onClick={() => setCartOpen(true)}
+            className="inline-flex items-center gap-2 bg-bone text-ink px-3.5 py-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase hover:bg-stamp hover:text-bone transition-colors"
+          >
+            <ShoppingBag className="w-3.5 h-3.5" />
+            <span>BAG</span>
+            <span className="bg-ink text-bone px-1.5 py-0.5 text-[9px] leading-none">
+              {cartCount}
+            </span>
+          </button>
+
+          <button
+            onClick={() => setMobileOpen((v) => !v)}
+            className="md:hidden p-2 border border-wire text-bone"
+            aria-label="Toggle Menu"
+          >
+            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile menu */}
+      {mobileOpen && (
+        <div className="md:hidden border-t border-wire bg-ink px-4 py-4 flex flex-col gap-3">
+          {NAV_LINKS.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              onClick={() => setMobileOpen(false)}
+              className="font-mono text-xs tracking-[0.18em] text-bone/90 py-1.5 border-b border-wire/60"
+            >
+              {link.label}
+            </Link>
+          ))}
+          <button
+            onClick={() => {
+              setMobileOpen(false);
+              setAuthOpen(true);
+            }}
+            className="text-left font-mono text-xs tracking-[0.18em] text-stamp py-1.5"
+          >
+            {user ? `ACCOUNT (${user.email})` : "SIGN IN WITH GOOGLE"}
+          </button>
+        </div>
+      )}
+    </header>
+  );
+}

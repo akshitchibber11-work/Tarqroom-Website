@@ -1,0 +1,365 @@
+"use client";
+
+import React from "react";
+import Link from "next/link";
+import {
+  ArrowRight,
+  Mail,
+  Package,
+  Smartphone,
+  Grid3x3,
+  BookOpen,
+  Sparkles,
+  Upload,
+} from "lucide-react";
+import { useStore } from "@/components/StoreProvider";
+import { ArchiveArtwork } from "@/components/ArchiveArtwork";
+import { ProductCard } from "@/components/ProductCard";
+
+const POLAROID_USES = [
+  {
+    icon: Mail,
+    title: "LETTER GIFTING",
+    code: "01",
+    desc: "Photo on the front. A date, lyric, or private letter on the back. Sealed inside a raw kraft envelope.",
+  },
+  {
+    icon: Grid3x3,
+    title: "WALL GRID KITS",
+    code: "02",
+    desc: "People hang huge posters because grids feel hard. We ship 9- and 18-frame issues built to align cleanly.",
+  },
+  {
+    icon: Package,
+    title: "BLIND DROPS",
+    code: "03",
+    desc: "Stamped mystery envelopes. No previews. No repeats inside a pack. Pure archive roulette.",
+  },
+  {
+    icon: Smartphone,
+    title: "PHONE & WALLET",
+    code: "04",
+    desc: "Clear-case inserts, laptop lids, dashboards, mirrors — Polaroids travel everywhere your room can't.",
+  },
+  {
+    icon: BookOpen,
+    title: "ZINE & SCRAPBOOK",
+    code: "05",
+    desc: "Build physical memory volumes instead of letting 14,000 camera-roll photos die in cloud storage.",
+  },
+  {
+    icon: Sparkles,
+    title: "CUSTOM ROLLS",
+    code: "06",
+    desc: "Upload 9 frames from your own roll, stamp captions & dates, and we publish it like an official issue.",
+  },
+];
+
+export default function HomePage() {
+  const { products, addToCart } = useStore();
+
+  const polaroidFeatured = products
+    .filter((p) => p.category !== "posters" && p.featured)
+    .slice(0, 6);
+  const posters = products.filter((p) => p.category === "posters").slice(0, 4);
+  const blindDrop = products.find((p) => p.category === "blind-drops");
+
+  return (
+    <div className="bg-ink text-bone">
+      {/* HERO — Raw Cult Archive */}
+      <section className="relative border-b border-wire overflow-hidden">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="flex flex-wrap items-center gap-3">
+              <span className="stamp-solid">ISSUE 01 LIVE</span>
+              <span className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
+                ARCHIVE NO. 001 — INDIA
+              </span>
+            </div>
+
+            <h1 className="font-display text-[3.4rem] sm:text-[5rem] lg:text-[6.2rem] leading-[0.88] tracking-tight text-bone uppercase">
+              POLAROIDS,
+              <br />
+              NOT JUST
+              <br />
+              <span className="text-stamp">POSTERS.</span>
+            </h1>
+
+            <p className="text-base sm:text-lg text-bone/75 max-w-xl leading-relaxed">
+              Stickers had their moment. Posters are everywhere.{" "}
+              <span className="text-bone font-medium">
+                TARQROOM is an unfiltered Polaroid publisher
+              </span>{" "}
+              — numbered 9-frame issues, sealed blind drops, and letter editions
+              built for hands, mirrors, desks, and walls.
+            </p>
+
+            {/* Transparent price strip */}
+            <div className="flex flex-wrap gap-x-6 gap-y-2 py-3 border-y border-wire font-mono text-[11px] tracking-[0.14em] uppercase">
+              <span>
+                POLAROID <strong className="text-stamp">₹25</strong>
+              </span>
+              <span className="text-wire">|</span>
+              <span>
+                A5 <strong className="text-bone">₹45</strong>
+              </span>
+              <span>
+                A4 <strong className="text-bone">₹70</strong>
+              </span>
+              <span>
+                A3 <strong className="text-bone">₹90</strong>
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-2">
+              <Link
+                href="/shop?cat=polaroid-issues"
+                className="bg-stamp text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-stampDark transition-colors"
+              >
+                SHOP ISSUE 01 <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/studio"
+                className="border border-bone text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-bone hover:text-ink transition-colors"
+              >
+                <Upload className="w-3.5 h-3.5" /> BUILD YOUR ROLL
+              </Link>
+            </div>
+          </div>
+
+          {/* Right Polaroid stack visual */}
+          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[380px] sm:min-h-[450px]">
+            <div className="absolute -left-2 sm:left-2 top-8 w-44 sm:w-52 polaroid-frame -rotate-12 z-10 transition-transform hover:-rotate-6">
+              <div className="aspect-square">
+                <ArchiveArtwork variant="monochrome-roof" code="TRQ-003" />
+              </div>
+              <div className="pt-2 font-mono text-[9px] text-ink/70 flex justify-between">
+                <span>CONCRETE</span>
+                <span>03/09</span>
+              </div>
+            </div>
+
+            <div className="relative w-52 sm:w-64 polaroid-frame rotate-2 z-20 transition-transform hover:rotate-0 hover:scale-[1.03]">
+              <div className="aspect-[4/4.3]">
+                <ArchiveArtwork variant="after-hours" code="TRQ-001" />
+              </div>
+              <div className="pt-2.5 flex items-center justify-between font-mono text-[10px] text-ink font-bold">
+                <span>AFTER HOURS</span>
+                <span className="text-stamp">₹25 / FR</span>
+              </div>
+            </div>
+
+            <div className="absolute -right-1 sm:right-2 bottom-2 w-40 sm:w-48 polaroid-frame rotate-12 z-30 transition-transform hover:rotate-6">
+              <div className="aspect-square">
+                <ArchiveArtwork variant="letter-seal" code="TRQ-LTR" />
+              </div>
+              <div className="pt-2 font-mono text-[9px] text-ink/70 flex justify-between">
+                <span>LETTER ED.</span>
+                <span>SEALED</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* MANIFESTO BAR */}
+      <section className="border-b border-wire bg-bone text-ink">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
+          <div className="md:col-span-3 font-mono text-[10px] tracking-[0.22em] uppercase text-ink/60">
+            // THE MANIFESTO
+          </div>
+          <p className="md:col-span-9 font-display text-2xl sm:text-4xl leading-[1.05] tracking-wide uppercase">
+            NO &ldquo;BUY 2 GET 1 FREE&rdquo; GARBAGE.{" "}
+            <span className="text-stamp">NO MASS-PRODUCED FILLER.</span> JUST
+            SEALED, TACTILE FRAMES WORTH KEEPING.
+          </p>
+        </div>
+      </section>
+
+      {/* POLAROID ISSUES GRID */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <span className="stamp-badge mb-3">THE FLAGSHIP</span>
+            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+              POLAROID ISSUES
+            </h2>
+            <p className="text-sm text-muted mt-2 max-w-lg">
+              Published in curated sets of 9 (₹225) and 18 (₹450). Zero wasted
+              frames, stamped sleeves, ready to gift or grid.
+            </p>
+          </div>
+          <Link
+            href="/shop?cat=polaroid-issues"
+            className="font-mono text-[11px] tracking-[0.16em] uppercase text-bone hover:text-stamp inline-flex items-center gap-1.5 border-b border-wire pb-1"
+          >
+            VIEW ALL ARCHIVES <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {polaroidFeatured.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      </section>
+
+      {/* 6 WAYS POLAROIDS LIVE */}
+      <section className="border-y border-wire bg-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+          <div className="max-w-2xl mb-12">
+            <span className="stamp-badge mb-3">BEYOND THE WALL</span>
+            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+              SIX WAYS TO USE A POLAROID
+            </h2>
+            <p className="text-sm text-muted mt-2">
+              A poster lives on one wall. A Polaroid lives in envelopes, phone
+              cases, mirrors, letters, and midnight playlists.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-wire">
+            {POLAROID_USES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.code}
+                  className="p-6 sm:p-8 border-r border-b border-wire hover:bg-concrete/70 transition-colors space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <Icon className="w-5 h-5 text-stamp" />
+                    <span className="font-mono text-[10px] tracking-[0.2em] text-muted">
+                      /{item.code}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-2xl tracking-wide text-bone">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-muted leading-relaxed">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* BLIND DROP SPOTLIGHT */}
+      {blindDrop && (
+        <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+          <div className="grid grid-cols-1 lg:grid-cols-12 border border-wire bg-surface">
+            <div className="lg:col-span-5 p-8 sm:p-12 bg-[#12100d] flex items-center justify-center border-b lg:border-b-0 lg:border-r border-wire">
+              <div className="w-full max-w-xs aspect-[4/5] shadow-2xl border border-wire/60">
+                <ArchiveArtwork variant="blind-envelope" code="TRQ-BLD-005" />
+              </div>
+            </div>
+            <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-center space-y-6">
+              <div className="flex items-center gap-3">
+                <span className="stamp-solid">SEALED</span>
+                <span className="font-mono text-[10px] tracking-[0.2em] text-muted">
+                  {blindDrop.editionLabel}
+                </span>
+              </div>
+              <h2 className="font-display text-4xl sm:text-6xl tracking-wide leading-[0.92] uppercase">
+                DON&rsquo;T CHOOSE.
+                <br />
+                LET THE <span className="text-stamp">ARCHIVE</span> PICK.
+              </h2>
+              <p className="text-sm sm:text-base text-muted max-w-lg leading-relaxed">
+                Every Blind Drop arrives inside a stamped kraft envelope with 9
+                hand-picked Polaroids — zero spoilers, zero duplicates inside a
+                pack, and the thrill of opening something physical.
+              </p>
+              <div className="flex flex-wrap items-center gap-4 pt-2">
+                <button
+                  onClick={() =>
+                    addToCart({
+                      key: `${blindDrop.id}-blind-9`,
+                      productId: blindDrop.id,
+                      slug: blindDrop.slug,
+                      code: blindDrop.code,
+                      title: blindDrop.title,
+                      variantLabel: blindDrop.variants[0].label,
+                      unitPrice: blindDrop.variants[0].price,
+                      qty: 1,
+                      art: blindDrop.art,
+                      accentHex: blindDrop.accentHex,
+                    })
+                  }
+                  className="bg-stamp text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase hover:bg-stampDark transition-colors"
+                >
+                  SEAL MY PACK — ₹225
+                </button>
+                <Link
+                  href={`/product/${blindDrop.slug}`}
+                  className="font-mono text-xs tracking-[0.16em] uppercase text-bone/80 hover:text-bone border-b border-wire pb-1"
+                >
+                  DETAILS
+                </Link>
+              </div>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* POSTERS FOUNDATION */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pb-8">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+          <div>
+            <span className="stamp-badge mb-3">THE FOUNDATION</span>
+            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+              ARCHIVAL PRINTS
+            </h2>
+            <p className="text-sm text-muted mt-2">
+              Anchor pieces designed to pair with your Polaroid wall —{" "}
+              <span className="text-bone font-mono text-xs">
+                A5 ₹45 · A4 ₹70 · A3 ₹90
+              </span>
+              .
+            </p>
+          </div>
+          <Link
+            href="/shop?cat=posters"
+            className="font-mono text-[11px] tracking-[0.16em] uppercase text-bone hover:text-stamp inline-flex items-center gap-1.5 border-b border-wire pb-1"
+          >
+            SHOP ALL PRINTS <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+          {posters.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      </section>
+
+      {/* UNBOXING RITUAL — tasteful, zero cost leaks */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+        <div className="border border-wire kraft-surface p-8 sm:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
+          <div className="md:col-span-8 space-y-3">
+            <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-ink/70">
+              // PACKING RITUAL
+            </div>
+            <h2 className="font-display text-3xl sm:text-5xl tracking-wide leading-none uppercase text-ink">
+              SEALED IN KRAFT.
+              <br />
+              STAMPED BY HAND.
+            </h2>
+            <p className="text-sm text-ink/80 max-w-xl leading-relaxed">
+              Every TARQROOM order leaves in a protective clear sleeve inside a
+              signature raw kraft envelope marked with our archive seal — built
+              to feel like receiving a record or a letter, not a courier parcel.
+            </p>
+          </div>
+          <div className="md:col-span-4 flex md:justify-end">
+            <Link
+              href="/studio"
+              className="bg-ink text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2 hover:bg-stamp transition-colors"
+            >
+              START YOUR ROLL <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

@@ -1,0 +1,219 @@
+"use client";
+
+import React, { createContext, useContext, useEffect, useState } from "react";
+import { INITIAL_ORDERS, INITIAL_PRODUCTS } from "@/lib/catalog";
+import type {
+  CartItem,
+  OrderRecord,
+  OrderStatus,
+  Product,
+  UserSession,
+} from "@/lib/types";
+
+interface ToastMessage {
+  id: string;
+  text: string;
+  tone?: "default" | "stamp";
+}
+
+interface StoreContextValue {
+  products: Product[];
+  cart: CartItem[];
+  orders: OrderRecord[];
+  user: UserSession | null;
+  cartOpen: boolean;
+  authOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  setAuthOpen: (open: boolean) => void;
+  addToCart: (item: CartItem) => void;
+  updateQty: (key: string, delta: number) => void;
+  removeFromCart: (key: string) => void;
+  clearCart: () => void;
+  addProduct: (product: Product) => void;
+  updateProductStock: (id: string, stock: number) => void;
+  addOrder: (order: OrderRecord) => void;
+  updateOrderStatus: (id: string, status: OrderStatus, trackingCode?: string) => void;
+  setUser: (user: UserSession | null) => void;
+  notify: (text: string, tone?: "default" | "stamp") => void;
+  subtotal: number;
+  cartCount: number;
+}
+
+const StoreContext = createContext<StoreContextValue | null>(null);
+
+const STORAGE_KEYS = {
+  cart: "tarqroom_cart_v1",
+  products: "tarqroom_products_v1",
+  orders: "tarqroom_orders_v1",
+  user: "tarqroom_user_v1",
+};
+
+export function StoreProvider({ children }: { children: React.ReactNode }) {
+  const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
+  const [user, setUserState] = useState<UserSession | null>(null);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [toasts, setToasts] = useState<ToastMessage[]>([]);
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => {
+    try {
+      const savedCart = localStorage.getItem(STORAGE_KEYS.cart);
+      const savedProducts = localStorage.getItem(STORAGE_KEYS.products);
+      const savedOrders = localStorage.getItem(STORAGE_KEYS.orders);
+      const savedUser = localStorage.getItem(STORAGE_KEYS.user);
+      if (savedCart) setCart(JSON.parse(savedCart));
+      if (savedProducts) setProducts(JSON.parse(savedProducts));
+      if (savedOrders) setOrders(JSON.parse(savedOrders));
+      if (savedUser) setUserState(JSON.parse(savedUser));
+    } catch {
+      // Ignore storage errors in restricted environments
+    }
+    setHydrated(true);
+  }, []);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    try {
+      localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
+      localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
+      localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
+      if (user) {
+        localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
+      } else {
+        localStorage.removeItem(STORAGE_KEYS.user);
+      }
+    } catch {
+      // Ignore quota errors
+    }
+  }, [cart, products, orders, user, hydrated]);
+
+  const notify = (text: string, tone: "default" | "stamp" = "default") => {
+    const id = `${Date.now()}-${Math.random()}`;
+    setToasts((prev) => [...prev.slice(-2), { id, text, tone }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3200);
+  };
+
+  const addToCart = (item: CartItem) => {
+    setCart((prev) => {
+      const existing = prev.find((c) => c.key === item.key);
+      if (existing) {
+        return prev.map((c) =>
+          c.key === item.key ? { ...c, qty: c.qty + item.qty } : c
+        );
+      }
+      return [...prev, item];
+    });
+    notify(`ADDED: ${item.title} (${item.variantLabel})`, "stamp");
+    setCartOpen(true);
+  };
+
+  const updateQty = (key: string, delta: number) => {
+    setCart((prev) =>
+      prev
+        .map((c) => (c.key === key ? { ...c, qty: c.qty + delta } : c))
+        .filter((c) => c.qty > 0)
+    );
+  };
+
+  const removeFromCart = (key: string) => {
+    setCart((prev) => prev.filter((c) => c.key !== key));
+  };
+
+  const clearCart = () => setCart([]);
+
+  const addProduct = (product: Product) => {
+    setProducts((prev) => [product, ...prev]);
+    notify(`PUBLISHED TO ARCHIVE: ${product.title}`, "stamp");
+  };
+
+  const updateProductStock = (id: string, stock: number) => {
+    setProducts((prev) =>
+      prev.map((p) => (p.id === id ? { ...p, stock: Math.max(0, stock) } : p))
+    );
+  };
+
+  const addOrder = (order: OrderRecord) => {
+    setOrders((prev) => [order, ...prev]);
+  };
+
+  const updateOrderStatus = (
+    id: string,
+    status: OrderStatus,
+    trackingCode?: string
+  ) => {
+    setOrders((prev) =>
+      prev.map((o) =>
+        o.id === id
+          ? { ...o, status, trackingCode: trackingCode ?? o.trackingCode }
+          : o
+      )
+    );
+  };
+
+  const setUser = (nextUser: UserSession | null) => {
+    setUserState(nextUser);
+    if (nextUser) {
+      notify(`SIGNED IN AS ${nextUser.email.toUpperCase()}`);
+    } else {
+      notify("SIGNED OUT");
+    }
+  };
+
+  const subtotal = cart.reduce((sum, item) => sum + item.unitPrice * item.qty, 0);
+  const cartCount = cart.reduce((sum, item) => sum + item.qty, 0);
+
+  return (
+    <StoreContext.Provider
+      value={{
+        products,
+        cart,
+        orders,
+        user,
+        cartOpen,
+        authOpen,
+        setCartOpen,
+        setAuthOpen,
+        addToCart,
+        updateQty,
+        removeFromCart,
+        clearCart,
+        addProduct,
+        updateProductStock,
+        addOrder,
+        updateOrderStatus,
+        setUser,
+        notify,
+        subtotal,
+        cartCount,
+      }}
+    >
+      {children}
+      {/* Toast stack */}
+      <div className="fixed bottom-5 right-5 z-[100] flex flex-col gap-2 pointer-events-none">
+        {toasts.map((t) => (
+          <div
+            key={t.id}
+            className={`px-4 py-2.5 font-mono text-[11px] uppercase tracking-[0.14em] border shadow-2xl animate-fadeUp ${
+              t.tone === "stamp"
+                ? "bg-stamp text-bone border-stamp"
+                : "bg-ink text-bone border-wire"
+            }`}
+          >
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </StoreContext.Provider>
+  );
+}
+
+export function useStore() {
+  const ctx = useContext(StoreContext);
+  if (!ctx) throw new Error("useStore must be used within StoreProvider");
+  return ctx;
+}
