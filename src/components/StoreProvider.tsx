@@ -2,6 +2,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { INITIAL_ORDERS, INITIAL_PRODUCTS } from "@/lib/catalog";
+import { fetchProductsFromSupabase } from "@/lib/supabase";
+import { playPaperSlide, playShutterClick, playStampThud } from "@/lib/sound";
 import type {
   CartItem,
   OrderRecord,
@@ -23,8 +25,11 @@ interface StoreContextValue {
   user: UserSession | null;
   cartOpen: boolean;
   authOpen: boolean;
+  soundEnabled: boolean;
   setCartOpen: (open: boolean) => void;
   setAuthOpen: (open: boolean) => void;
+  toggleSound: () => void;
+  playSound: (kind: "shutter" | "paper" | "stamp") => void;
   addToCart: (item: CartItem) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -53,10 +58,32 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
   const [user, setUserState] = useState<UserSession | null>(null);
-  const [cartOpen, setCartOpen] = useState(false);
+  const [cartOpen, setCartOpenState] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
   const [toasts, setToasts] = useState<ToastMessage[]>([]);
   const [hydrated, setHydrated] = useState(false);
+  const [catalogSource, setCatalogSource] = useState<"local" | "supabase">("local");
+
+  const playSound = (kind: "shutter" | "paper" | "stamp") => {
+    if (!soundEnabled) return;
+    if (kind === "shutter") playShutterClick();
+    if (kind === "paper") playPaperSlide();
+    if (kind === "stamp") playStampThud();
+  };
+
+  const setCartOpen = (open: boolean) => {
+    if (open && !cartOpen && soundEnabled) playPaperSlide();
+    setCartOpenState(open);
+  };
+
+  const toggleSound = () => {
+    setSoundEnabled((prev) => {
+      const next = !prev;
+      if (next) playShutterClick();
+      return next;
+    });
+  };
 
   useEffect(() => {
     try {
@@ -75,10 +102,25 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+    fetchProductsFromSupabase().then((remoteProducts) => {
+      if (active && remoteProducts && remoteProducts.length > 0) {
+        setProducts(remoteProducts);
+        setCatalogSource("supabase");
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!hydrated) return;
     try {
       localStorage.setItem(STORAGE_KEYS.cart, JSON.stringify(cart));
-      localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
+      if (catalogSource === "local") {
+        localStorage.setItem(STORAGE_KEYS.products, JSON.stringify(products));
+      }
       localStorage.setItem(STORAGE_KEYS.orders, JSON.stringify(orders));
       if (user) {
         localStorage.setItem(STORAGE_KEYS.user, JSON.stringify(user));
@@ -108,8 +150,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
       return [...prev, item];
     });
-    notify(`ADDED: ${item.title} (${item.variantLabel})`, "stamp");
-    setCartOpen(true);
+    notify(`SEALED IN ENVELOPE: ${item.title}`, "stamp");
+    playSound("shutter");
+    setCartOpenState(true);
   };
 
   const updateQty = (key: string, delta: number) => {
@@ -158,7 +201,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const setUser = (nextUser: UserSession | null) => {
     setUserState(nextUser);
     if (nextUser) {
-      notify(`SIGNED IN AS ${nextUser.email.toUpperCase()}`);
+      playSound("stamp");
+      notify(`MEMBER ${nextUser.memberId} INITIATED`, "stamp");
     } else {
       notify("SIGNED OUT");
     }
@@ -176,8 +220,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         user,
         cartOpen,
         authOpen,
+        soundEnabled,
         setCartOpen,
         setAuthOpen,
+        toggleSound,
+        playSound,
         addToCart,
         updateQty,
         removeFromCart,

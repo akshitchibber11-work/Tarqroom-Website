@@ -42,21 +42,27 @@ export function AuthModal() {
             className="w-11 h-11 rounded-full object-contain shrink-0 mt-0.5"
           />
           <div>
-            <span className="stamp-badge mb-2">MEMBER ACCESS</span>
+            <span className="stamp-badge mb-2">
+              {user ? user.memberId : "THE INITIATION"}
+            </span>
             <h2 className="font-display text-3xl text-bone tracking-wide leading-none">
-              {user ? "ARCHIVE MEMBER" : "JOIN THE ARCHIVE"}
+              {user ? "ARCHIVE KEEPER" : "CLAIM MEMBER NO."}
             </h2>
           </div>
         </div>
         <p className="text-xs text-muted leading-relaxed">
           {user
-            ? `Signed in via ${user.provider.toUpperCase()} for order history & saved custom rolls.`
-            : "Sign in with Google for faster checkout, order tracking, and early drop access."}
+            ? `Your permanent archive number is etched into the ledger. Early Blind Drop access is unlocked.`
+            : "Claim a sequential TARQROOM member number via Google. Lower numbers stay permanent."}
         </p>
 
         {user ? (
           <div className="space-y-4">
-            <div className="border border-wire bg-surface p-3.5 font-mono text-[11px] space-y-1">
+            <div className="border border-wire bg-surface p-3.5 font-mono text-[11px] space-y-1.5">
+              <div className="flex justify-between">
+                <span className="text-muted">MEMBER NO.</span>
+                <span className="text-stamp font-bold">{user.memberId}</span>
+              </div>
               <div className="text-bone font-bold">{user.name}</div>
               <div className="text-muted">{user.email}</div>
             </div>

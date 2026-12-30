@@ -7,9 +7,9 @@ import { CartDrawer } from "@/components/CartDrawer";
 import { AuthModal } from "@/components/AuthModal";
 
 export const metadata: Metadata = {
-  title: "TARQROOM — Polaroid Publisher | India",
+  title: "TARQROOM — Polaroids & Posters | Dehradun",
   description:
-    "Raw, unfiltered Polaroid issues, letter editions, blind drops, and archival prints. Dispatched Pan-India.",
+    "Mainstreaming Polaroids with posters as the foundation. Delivering to UPES Bidholi, Kandoli Campus, Pondha Route, and Premnagar.",
   icons: {
     icon: "/tarqroom-logo.png",
     apple: "/tarqroom-logo.png",

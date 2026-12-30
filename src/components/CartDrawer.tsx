@@ -39,10 +39,10 @@ export function CartDrawer() {
         <div className="px-5 py-4 border-b border-wire flex items-center justify-between">
           <div>
             <div className="font-display text-2xl tracking-wide text-bone leading-none">
-              YOUR BAG
+              YOUR ENVELOPE
             </div>
             <div className="font-mono text-[10px] tracking-[0.16em] text-muted mt-1">
-              {cart.reduce((s, c) => s + c.qty, 0)} ITEM(S) RESERVED
+              {cart.reduce((s, c) => s + c.qty, 0)} ALLOCATION(S) HELD
             </div>
           </div>
           <button
@@ -59,14 +59,14 @@ export function CartDrawer() {
           <div className="flex justify-between font-mono text-[10px] tracking-[0.12em] uppercase">
             {remainingForMin > 0 ? (
               <span className="text-stamp">
-                ADD ₹{remainingForMin} MORE TO DISPATCH
+                ADD ₹{remainingForMin} MORE TO DROP
               </span>
             ) : remainingForFreeShip > 0 ? (
               <span className="text-bone">
-                ₹{remainingForFreeShip} AWAY FROM FREE SHIPPING
+                ₹{remainingForFreeShip} AWAY FROM FREE LOCAL DROP
               </span>
             ) : (
-              <span className="text-bone">FREE PAN-INDIA SHIPPING UNLOCKED</span>
+              <span className="text-bone">FREE LOCAL DROP UNLOCKED</span>
             )}
             <span className="text-muted">₹{FREE_SHIPPING_THRESHOLD}</span>
           </div>
@@ -176,7 +176,7 @@ export function CartDrawer() {
                 <span className="text-bone">₹{subtotal}</span>
               </div>
               <div className="flex justify-between text-muted">
-                <span>PAN-INDIA SHIPPING</span>
+                <span>LOCAL DROP FEE</span>
                 <span className="text-bone">
                   {shipping === 0 ? "FREE" : `₹${shipping}`}
                 </span>
@@ -199,9 +199,9 @@ export function CartDrawer() {
               <Link
                 href="/checkout"
                 onClick={() => setCartOpen(false)}
-                className="w-full py-3 bg-stamp text-bone font-mono text-[11px] font-bold tracking-[0.18em] uppercase flex items-center justify-center gap-2 hover:bg-stampDark transition-colors"
+                className="btn-fluid w-full py-3 bg-stamp text-bone font-mono text-[11px] font-bold tracking-[0.18em] uppercase flex items-center justify-center gap-2 hover:bg-stampDark"
               >
-                PROCEED TO CHECKOUT <ArrowRight className="w-3.5 h-3.5" />
+                SEAL THE ORDER <ArrowRight className="w-3.5 h-3.5" />
               </Link>
             )}
           </div>

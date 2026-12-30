@@ -16,6 +16,7 @@ import { useStore } from "@/components/StoreProvider";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
 import { ProductCard } from "@/components/ProductCard";
 import { Reveal } from "@/components/Reveal";
+import { EXHAUSTED_RELEASES } from "@/lib/catalog";
 
 const POLAROID_USES = [
   {
@@ -72,33 +73,37 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
             <div className="flex flex-wrap items-center gap-3 hero-enter" style={{ animationDelay: "40ms" }}>
-              <span className="stamp-solid">ISSUE 01 LIVE</span>
-              <span className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
-                ARCHIVE NO. 001 — INDIA
+              <span className="stamp-solid">LOCAL DROPS ONLY</span>
+              <span className="font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
+                BIDHOLI · KANDOLI · PONDHA · PREMNAGAR
               </span>
             </div>
 
             <h1
-              className="font-display text-[3.4rem] sm:text-[5rem] lg:text-[6.2rem] leading-[0.88] tracking-tight text-bone uppercase hero-enter"
+              className="font-display text-[2.95rem] sm:text-[5rem] lg:text-[6.2rem] leading-[0.88] tracking-tight text-bone uppercase hero-enter"
               style={{ animationDelay: "120ms" }}
             >
-              POLAROIDS,
+              POLAROIDS
               <br />
-              NOT JUST
+              FIRST.
               <br />
-              <span className="text-stamp">POSTERS.</span>
+              <span className="text-stamp">POSTERS</span> ALWAYS.
             </h1>
 
             <p
               className="text-base sm:text-lg text-bone/75 max-w-xl leading-relaxed hero-enter"
               style={{ animationDelay: "220ms" }}
             >
-              Stickers had their moment. Posters are everywhere.{" "}
+              We&rsquo;re here to{" "}
               <span className="text-bone font-medium">
-                TARQROOM is an unfiltered Polaroid publisher
+                make Polaroids mainstream
               </span>{" "}
-              — numbered 9-frame issues, sealed blind drops, and letter editions
-              built for hands, mirrors, desks, and walls.
+              — built for gifting, letters, mirrors, desks, and grids — while
+              keeping crisp{" "}
+              <span className="text-bone font-medium">
+                A5, A4 &amp; A3 posters
+              </span>{" "}
+              as the foundation of every wall.
             </p>
 
             {/* Transparent price strip */}
@@ -141,40 +146,52 @@ export default function HomePage() {
           </div>
 
           {/* Right Polaroid stack visual + rotating circular seal */}
-          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[380px] sm:min-h-[450px]">
+          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[310px] sm:min-h-[450px] overflow-hidden sm:overflow-visible px-2 sm:px-0">
             {/* Rotating TARQROOM seal stamp */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src="/tarqroom-logo.png"
               alt="TARQROOM Official Seal"
-              className="absolute -top-2 right-0 sm:right-4 w-20 h-20 sm:w-24 sm:h-24 rounded-full object-contain z-40 animate-spin-slow drop-shadow-[0_10px_24px_rgba(0,0,0,0.75)]"
+              className="absolute top-0 right-1 sm:-top-2 sm:right-4 w-16 h-16 sm:w-24 sm:h-24 rounded-full object-contain z-40 animate-spin-slow drop-shadow-[0_10px_24px_rgba(0,0,0,0.75)]"
             />
 
-            <div className="absolute -left-2 sm:left-2 top-8 w-44 sm:w-52 polaroid-frame animate-float-a z-10 hover:z-40 hover:scale-[1.04]">
+            <div className="absolute left-0 sm:left-2 top-8 w-32 sm:w-52 polaroid-frame animate-float-a z-10 hover:z-40 hover:scale-[1.04]">
               <div className="aspect-square">
-                <ArchiveArtwork variant="monochrome-roof" code="TRQ-003" />
+                <ArchiveArtwork
+                  variant={polaroidFeatured[2]?.art ?? "monochrome-roof"}
+                  code={polaroidFeatured[2]?.code ?? "TRQ-003"}
+                  imageUrl={polaroidFeatured[2]?.imageUrl}
+                />
               </div>
-              <div className="pt-2 font-mono text-[9px] text-ink/70 flex justify-between">
+              <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/70 flex justify-between">
                 <span>CONCRETE</span>
                 <span>03/09</span>
               </div>
             </div>
 
-            <div className="relative w-52 sm:w-64 polaroid-frame animate-float-b z-20 hover:z-40 hover:scale-[1.05]">
+            <div className="relative w-44 sm:w-64 polaroid-frame animate-float-b z-20 hover:z-40 hover:scale-[1.05]">
               <div className="aspect-[4/4.3]">
-                <ArchiveArtwork variant="after-hours" code="TRQ-001" />
+                <ArchiveArtwork
+                  variant={polaroidFeatured[0]?.art ?? "after-hours"}
+                  code={polaroidFeatured[0]?.code ?? "TRQ-001"}
+                  imageUrl={polaroidFeatured[0]?.imageUrl}
+                />
               </div>
-              <div className="pt-2.5 flex items-center justify-between font-mono text-[10px] text-ink font-bold">
+              <div className="pt-2.5 flex items-center justify-between font-mono text-[9px] sm:text-[10px] text-ink font-bold">
                 <span>AFTER HOURS</span>
                 <span className="text-stamp">₹25 / FR</span>
               </div>
             </div>
 
-            <div className="absolute -right-1 sm:right-2 bottom-2 w-40 sm:w-48 polaroid-frame animate-float-c z-30 hover:z-40 hover:scale-[1.04]">
+            <div className="absolute right-0 sm:right-2 bottom-2 w-32 sm:w-48 polaroid-frame animate-float-c z-30 hover:z-40 hover:scale-[1.04]">
               <div className="aspect-square">
-                <ArchiveArtwork variant="letter-seal" code="TRQ-LTR" />
+                <ArchiveArtwork
+                  variant={polaroidFeatured[3]?.art ?? "letter-seal"}
+                  code={polaroidFeatured[3]?.code ?? "TRQ-LTR"}
+                  imageUrl={polaroidFeatured[3]?.imageUrl}
+                />
               </div>
-              <div className="pt-2 font-mono text-[9px] text-ink/70 flex justify-between">
+              <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/70 flex justify-between">
                 <span>LETTER ED.</span>
                 <span>SEALED</span>
               </div>
@@ -353,6 +370,61 @@ export default function HomePage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
           {posters.map((product) => (
             <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      </section>
+
+      {/* EXHAUSTED ARCHIVE — sacred scarcity / graveyard */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+        <Reveal>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8 pb-5 border-b border-wire">
+            <div>
+              <span className="stamp-badge mb-3 border-muted text-muted">
+                THE GRAVEYARD
+              </span>
+              <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none text-bone/90">
+                EXHAUSTED ARCHIVE
+              </h2>
+              <p className="text-sm text-muted mt-2 max-w-lg">
+                Past runs that closed forever. Never reprinted, never discounted.
+                When an issue leaves the darkroom, it stays in the ledger.
+              </p>
+            </div>
+            <Link
+              href="/vault"
+              className="font-mono text-[10px] tracking-[0.18em] uppercase text-muted hover:text-stamp border-b border-wire pb-1"
+            >
+              ENTER SEAL CODE →
+            </Link>
+          </div>
+        </Reveal>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          {EXHAUSTED_RELEASES.map((item, i) => (
+            <Reveal key={item.id} delayMs={i * 80}>
+              <div className="border border-wire/70 bg-surface/60 p-5 relative overflow-hidden group">
+                <div className="relative aspect-[4/4.3] polaroid-frame grayscale contrast-125 opacity-60">
+                  <ArchiveArtwork variant={item.art} code={item.code} />
+                  <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                    <span className="border-2 border-stamp text-stamp bg-ink/85 px-3 py-1 font-display text-lg tracking-widest -rotate-12">
+                      EXHAUSTED
+                    </span>
+                  </div>
+                </div>
+                <div className="pt-4 space-y-1">
+                  <div className="flex justify-between font-mono text-[9px] tracking-[0.16em] text-muted uppercase">
+                    <span>{item.code}</span>
+                    <span>{item.retiredDate}</span>
+                  </div>
+                  <div className="font-display text-xl tracking-wide text-bone/75">
+                    {item.title}
+                  </div>
+                  <div className="font-mono text-[10px] text-stamp/80 uppercase tracking-[0.12em]">
+                    {item.runLabel} · NEVER REPRINTED
+                  </div>
+                </div>
+              </div>
+            </Reveal>
           ))}
         </div>
       </section>

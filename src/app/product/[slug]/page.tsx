@@ -180,11 +180,11 @@ export default function ProductDetailPage() {
             </div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-stamp shrink-0" />
-              PAN-INDIA DISPATCH
+              BIDHOLI · KANDOLI · PONDHA · PREMNAGAR
             </div>
             <div className="flex items-center gap-2">
               <Check className="w-3.5 h-3.5 text-stamp shrink-0" />
-              FREE SHIP ₹499+
+              FREE DROP ₹499+
             </div>
           </div>
         </div>

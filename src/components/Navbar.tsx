@@ -3,7 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingBag, User, Menu, X } from "lucide-react";
+import { ShoppingBag, User, Menu, X, Volume2, VolumeX } from "lucide-react";
 import { useStore } from "./StoreProvider";
 
 const NAV_LINKS = [
@@ -16,7 +16,7 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { cartCount, setCartOpen, setAuthOpen, user } = useStore();
+  const { cartCount, setCartOpen, setAuthOpen, user, soundEnabled, toggleSound } = useStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
 
   return (
@@ -30,13 +30,11 @@ export function Navbar() {
               <span className="text-stamp">●</span>
               <span>POLAROIDS ₹25 / FRAME</span>
               <span className="text-stamp">●</span>
-              <span>ISSUE 01 — NOW LIVE</span>
+              <span>POSTERS: A5 ₹45 · A4 ₹70 · A3 ₹90</span>
               <span className="text-stamp">●</span>
-              <span>PAN-INDIA DISPATCH</span>
+              <span>DELIVERING TO: UPES BIDHOLI · KANDOLI · PONDHA · PREMNAGAR</span>
               <span className="text-stamp">●</span>
-              <span>FREE SHIPPING ABOVE ₹499</span>
-              <span className="text-stamp">●</span>
-              <span>NO RESTOCKS. NO DISCOUNTS.</span>
+              <span>FREE LOCAL DROP ABOVE ₹499</span>
               <span className="text-stamp">●</span>
             </div>
           ))}
@@ -45,18 +43,18 @@ export function Navbar() {
 
       {/* Main navigation bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3 group shrink-0">
+        <Link href="/" className="flex items-center gap-2.5 sm:gap-3 group shrink-0">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="/tarqroom-logo.png"
             alt="TARQROOM Seal"
-            className="w-10 h-10 rounded-full object-contain transition-transform duration-700 ease-out group-hover:rotate-[180deg] drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+            className="w-9 h-9 sm:w-10 sm:h-10 rounded-full object-contain transition-transform duration-700 ease-out group-hover:rotate-[180deg] drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
           />
           <div className="flex flex-col leading-none">
-            <span className="font-display text-2xl tracking-[0.04em] text-bone group-hover:text-stamp transition-colors duration-300">
+            <span className="font-display text-xl sm:text-2xl tracking-[0.04em] text-bone group-hover:text-stamp transition-colors duration-300">
               TARQROOM
             </span>
-            <span className="font-mono text-[8px] tracking-[0.26em] text-muted uppercase">
+            <span className="font-mono text-[7px] sm:text-[8px] tracking-[0.22em] sm:tracking-[0.26em] text-muted uppercase">
               POLAROID PUBLISHER
             </span>
           </div>
@@ -82,20 +80,37 @@ export function Navbar() {
 
         <div className="flex items-center gap-2 sm:gap-3">
           <button
+            onClick={toggleSound}
+            className={`hidden lg:inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[9px] tracking-[0.14em] uppercase transition-colors ${
+              soundEnabled
+                ? "border-stamp text-stamp"
+                : "border-wire text-muted hover:text-bone hover:border-bone"
+            }`}
+            title="Toggle analog darkroom sound cues"
+          >
+            {soundEnabled ? (
+              <Volume2 className="w-3 h-3" />
+            ) : (
+              <VolumeX className="w-3 h-3" />
+            )}
+            <span>{soundEnabled ? "SND: ON" : "SND: OFF"}</span>
+          </button>
+
+          <button
             onClick={() => setAuthOpen(true)}
             className="hidden sm:inline-flex items-center gap-2 border border-wire px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-bone/85 hover:border-bone transition-colors"
-            title="Account"
+            title="Archive Member ID"
           >
             <User className="w-3.5 h-3.5" />
-            <span>{user ? user.name.split(" ")[0] : "SIGN IN"}</span>
+            <span>{user ? user.memberId.replace("TRQ-MEM-", "NO.") : "CLAIM NO."}</span>
           </button>
 
           <button
             onClick={() => setCartOpen(true)}
-            className="inline-flex items-center gap-2 bg-bone text-ink px-3.5 py-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase hover:bg-stamp hover:text-bone transition-colors"
+            className="btn-fluid inline-flex items-center gap-2 bg-bone text-ink px-3.5 py-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase hover:bg-stamp hover:text-bone"
           >
             <ShoppingBag className="w-3.5 h-3.5" />
-            <span>BAG</span>
+            <span className="hidden sm:inline">ENVELOPE</span>
             <span className="bg-ink text-bone px-1.5 py-0.5 text-[9px] leading-none">
               {cartCount}
             </span>

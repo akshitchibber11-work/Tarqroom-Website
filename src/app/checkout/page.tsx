@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import { CheckCircle2, Lock, Mail, ArrowRight } from "lucide-react";
 import {
+  DELIVERY_ZONES,
   FLAT_SHIPPING_FEE,
   FREE_SHIPPING_THRESHOLD,
   MIN_ORDER_AMOUNT,
@@ -19,10 +20,8 @@ export default function CheckoutPage() {
   const [name, setName] = React.useState(user?.name ?? "");
   const [email, setEmail] = React.useState(user?.email ?? "");
   const [phone, setPhone] = React.useState("");
+  const [zone, setZone] = React.useState<string>(DELIVERY_ZONES[0]);
   const [address, setAddress] = React.useState("");
-  const [city, setCity] = React.useState("");
-  const [stateName, setStateName] = React.useState("");
-  const [pinCode, setPinCode] = React.useState("");
   const [processing, setProcessing] = React.useState(false);
   const [confirmed, setConfirmed] = React.useState<{
     orderId: string;
@@ -74,9 +73,9 @@ export default function CheckoutPage() {
       customerName: name,
       customerEmail: email,
       phone,
-      city,
-      state: stateName,
-      pinCode,
+      city: zone,
+      state: "Dehradun",
+      pinCode: address.slice(0, 32),
       itemsSummary,
       itemCount: cart.reduce((s, c) => s + c.qty, 0),
       total,
@@ -111,7 +110,14 @@ export default function CheckoutPage() {
           preview was triggered for <strong className="text-bone">{confirmed.email}</strong>.
         </p>
         <div className="border border-wire bg-surface p-5 font-mono text-[11px] text-left space-y-2 max-w-md mx-auto">
-          <div className="flex justify-between">
+          <div className="text-[9px] tracking-[0.22em] text-stamp uppercase pb-1 border-b border-wire">
+            // DARKROOM TELEGRAM (EMAILJS PREVIEW)
+          </div>
+          <p className="text-[11px] text-bone/85 leading-relaxed py-1">
+            &ldquo;Your frames are being cut by hand. Expect silence until
+            dispatch.&rdquo;
+          </p>
+          <div className="flex justify-between pt-2 border-t border-wire/70">
             <span className="text-muted">ORDER ID</span>
             <span className="text-bone">{confirmed.orderId}</span>
           </div>
@@ -150,10 +156,13 @@ export default function CheckoutPage() {
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
       <div className="pb-8 border-b border-wire flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <span className="stamp-badge mb-3">PAN-INDIA DISPATCH</span>
+          <span className="stamp-badge mb-3">LOCAL DROP ONLY</span>
           <h1 className="font-display text-5xl tracking-wide uppercase leading-none">
             CHECKOUT
           </h1>
+          <p className="text-xs font-mono text-muted mt-2">
+            DELIVERING TO: UPES BIDHOLI · KANDOLI CAMPUS · PONDHA ROUTE · PREMNAGAR
+          </p>
         </div>
         {!user && (
           <button
@@ -228,54 +237,41 @@ export default function CheckoutPage() {
 
             <div>
               <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                STREET ADDRESS / HOUSE / FLAT
+                DELIVERY ZONE
+              </label>
+              <select
+                value={zone}
+                onChange={(e) => setZone(e.target.value)}
+                className="w-full bg-surface border border-wire px-3.5 py-2.5 font-mono text-xs text-bone focus:outline-none focus:border-bone"
+              >
+                {DELIVERY_ZONES.map((z) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
+                HOSTEL / BLOCK / PG / LANDMARK
               </label>
               <textarea
                 required
                 rows={2}
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
-                className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone focus:outline-none focus:border-bone"
+                placeholder="e.g. Hostel Block B, Room 214, or exact Pondha / Premnagar landmark..."
+                className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone placeholder:text-muted/60 focus:outline-none focus:border-bone"
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-              <div>
-                <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                  CITY
-                </label>
-                <input
-                  required
-                  value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone focus:outline-none focus:border-bone"
-                />
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                  STATE
-                </label>
-                <input
-                  required
-                  value={stateName}
-                  onChange={(e) => setStateName(e.target.value)}
-                  className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone focus:outline-none focus:border-bone"
-                />
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                  PIN CODE
-                </label>
-                <input
-                  required
-                  pattern="\d{6}"
-                  maxLength={6}
-                  value={pinCode}
-                  onChange={(e) => setPinCode(e.target.value)}
-                  placeholder="110001"
-                  className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone focus:outline-none focus:border-bone"
-                />
-              </div>
+            <div className="border border-wire/80 bg-surface/60 px-4 py-3 font-mono text-[10px] tracking-[0.1em] text-muted">
+              WE CURRENTLY DELIVER EXCLUSIVELY TO{" "}
+              <span className="text-bone">
+                UPES BIDHOLI, KANDOLI CAMPUS, PONDHA ROUTE &amp; PREMNAGAR
+              </span>
+              .
             </div>
           </div>
 
@@ -313,7 +309,7 @@ export default function CheckoutPage() {
                   <span className="text-bone">₹{subtotal}</span>
                 </div>
                 <div className="flex justify-between text-muted">
-                  <span>PAN-INDIA SHIPPING</span>
+                  <span>LOCAL DROP FEE</span>
                   <span className="text-bone">
                     {shipping === 0 ? "FREE" : `₹${shipping}`}
                   </span>
@@ -331,10 +327,10 @@ export default function CheckoutPage() {
               >
                 <Lock className="w-3.5 h-3.5" />
                 {processing
-                  ? "PROCESSING PAYMENT..."
+                  ? "SEALING ORDER..."
                   : belowMin
                   ? `MIN ORDER ₹${MIN_ORDER_AMOUNT}`
-                  : `PAY ₹${total} VIA RAZORPAY (DEMO)`}
+                  : `SEAL THE ORDER — ₹${total}`}
               </button>
 
               <p className="font-mono text-[9px] tracking-[0.12em] text-muted text-center uppercase">

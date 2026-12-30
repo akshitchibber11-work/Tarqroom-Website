@@ -1,8 +1,15 @@
-import type { OrderRecord, Product } from "./types";
+import type { ExhaustedRelease, OrderRecord, Product } from "./types";
 
 export const MIN_ORDER_AMOUNT = 225; // 1 full Issue (9 Polaroids @ ₹25)
 export const FREE_SHIPPING_THRESHOLD = 499;
-export const FLAT_SHIPPING_FEE = 59;
+export const FLAT_SHIPPING_FEE = 29;
+
+export const DELIVERY_ZONES = [
+  "UPES, Bidholi",
+  "Kandoli Campus",
+  "Pondha Route",
+  "Premnagar",
+] as const;
 
 export const INITIAL_PRODUCTS: Product[] = [
   {
@@ -302,3 +309,33 @@ export const SAMPLE_CUSTOM_FRAMES = [
   { caption: "last chai stop", dateStamp: "11.09.26", backNote: "3 cups, zero sleep." },
   { caption: "streetlamp glow", dateStamp: "02.08.26", backNote: "frame 06 — keep this one." },
 ];
+
+export const EXHAUSTED_RELEASES: ExhaustedRelease[] = [
+  {
+    id: "ex-01",
+    code: "TRQ-000",
+    title: "ISSUE 00: FIRST LIGHT",
+    runLabel: "50 / 50 CLAIMED",
+    retiredDate: "OCT 2026",
+    art: "concrete-sun",
+  },
+  {
+    id: "ex-02",
+    code: "TRQ-000B",
+    title: "MIDNIGHT TAPE 01",
+    runLabel: "30 / 30 CLAIMED",
+    retiredDate: "NOV 2026",
+    art: "jazz-vinyl",
+  },
+  {
+    id: "ex-03",
+    code: "TRQ-000C",
+    title: "SOLITUDE STUDY",
+    runLabel: "25 / 25 CLAIMED",
+    retiredDate: "DEC 2026",
+    art: "static-tv",
+  },
+];
+
+/** Valid secret seal codes stamped inside shipped kraft envelopes */
+export const VAULT_CODES = ["TRQ-001", "DARKROOM", "ISSUE01", "SEALED"];

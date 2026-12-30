@@ -39,8 +39,9 @@ export function Footer() {
             </div>
           </div>
           <p className="text-sm text-muted max-w-sm leading-relaxed">
-            An independent Indian Polaroid &amp; print publisher. Raw 35mm energy,
-            sealed kraft sleeves, and curated issues shipped Pan-India.
+            Built to mainstream Polaroids — with archival posters (A5/A4/A3) as
+            our foundation. Hand-packed local drops for UPES Bidholi, Kandoli
+            Campus, Pondha Route &amp; Premnagar.
           </p>
           <form onSubmit={handleJoin} className="pt-2 flex max-w-sm">
             <input
@@ -48,18 +49,18 @@ export function Footer() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="EMAIL FOR DROP ALERTS"
+              placeholder="ENTER THE REGISTRY (EMAIL)"
               className="flex-1 bg-surface border border-wire px-3.5 py-2.5 font-mono text-[11px] tracking-[0.1em] text-bone placeholder:text-muted/70 focus:outline-none focus:border-bone"
             />
             <button
               type="submit"
-              className="bg-stamp text-bone px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] uppercase hover:bg-stampDark transition-colors inline-flex items-center gap-1.5"
+              className="btn-fluid bg-stamp text-bone px-4 py-2.5 font-mono text-[11px] tracking-[0.14em] uppercase hover:bg-stampDark inline-flex items-center gap-1.5"
             >
               JOIN <ArrowRight className="w-3.5 h-3.5" />
             </button>
           </form>
           <p className="font-mono text-[10px] tracking-[0.12em] text-muted">
-            NO SPAM. ONLY NEW ISSUES &amp; BLIND DROPS.
+            THE REGISTRY · EARLY ACCESS BEFORE ISSUES CLOSE.
           </p>
         </div>
 
@@ -112,8 +113,14 @@ export function Footer() {
       </div>
 
       <div className="border-t border-wire py-5 px-4 sm:px-6 max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-center gap-3 font-mono text-[10px] tracking-[0.16em] text-muted uppercase">
-        <span>© 2026 TARQROOM · INDIA</span>
-        <span>PACKED BY HAND · DISPATCHED PAN-INDIA</span>
+        <span>© 2026 TARQROOM · DEHRADUN</span>
+        <Link
+          href="/vault"
+          className="text-muted/70 hover:text-stamp transition-colors"
+        >
+          HAVE A SEAL CODE?
+        </Link>
+        <span>BIDHOLI · KANDOLI · PONDHA · PREMNAGAR</span>
       </div>
     </footer>
   );

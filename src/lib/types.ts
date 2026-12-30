@@ -84,8 +84,18 @@ export interface OrderRecord {
 export interface UserSession {
   name: string;
   email: string;
+  memberId: string;
   provider: "google" | "guest";
   signedInAt: string;
+}
+
+export interface ExhaustedRelease {
+  id: string;
+  code: string;
+  title: string;
+  runLabel: string;
+  retiredDate: string;
+  art: ArtVariant;
 }
 
 export interface CustomFrame {
