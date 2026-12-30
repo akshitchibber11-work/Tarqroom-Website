@@ -82,11 +82,22 @@ export interface OrderRecord {
 }
 
 export interface UserSession {
+  id?: string;
   name: string;
   email: string;
   memberId: string;
   provider: "google" | "guest";
   signedInAt: string;
+}
+
+export interface ProfileRecord {
+  id: string;
+  email: string;
+  username: string;
+  level: number;
+  current_xp: number;
+  rank: string;
+  created_at: string;
 }
 
 export interface ExhaustedRelease {

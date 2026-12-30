@@ -3,12 +3,14 @@
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { INITIAL_ORDERS, INITIAL_PRODUCTS } from "@/lib/catalog";
 import { fetchProductsFromSupabase } from "@/lib/supabase";
+import { getSupabaseClient, isAdminEmail } from "@/lib/supabaseClient";
 import { playPaperSlide, playShutterClick, playStampThud } from "@/lib/sound";
 import type {
   CartItem,
   OrderRecord,
   OrderStatus,
   Product,
+  ProfileRecord,
   UserSession,
 } from "@/lib/types";
 
@@ -23,6 +25,10 @@ interface StoreContextValue {
   cart: CartItem[];
   orders: OrderRecord[];
   user: UserSession | null;
+  profile: ProfileRecord | null;
+  accessToken: string | null;
+  isAdmin: boolean;
+  authLoading: boolean;
   cartOpen: boolean;
   authOpen: boolean;
   soundEnabled: boolean;
@@ -30,6 +36,10 @@ interface StoreContextValue {
   setAuthOpen: (open: boolean) => void;
   toggleSound: () => void;
   playSound: (kind: "shutter" | "paper" | "stamp") => void;
+  signInWithGoogle: () => Promise<void>;
+  signOut: () => Promise<void>;
+  refreshProfile: () => Promise<void>;
+  refreshProducts: () => Promise<void>;
   addToCart: (item: CartItem) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -58,6 +68,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
   const [user, setUserState] = useState<UserSession | null>(null);
+  const [profile, setProfile] = useState<ProfileRecord | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [cartOpen, setCartOpenState] = useState(false);
   const [authOpen, setAuthOpen] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -101,18 +114,127 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setHydrated(true);
   }, []);
 
+  const refreshProducts = async () => {
+    const remoteProducts = await fetchProductsFromSupabase();
+    if (remoteProducts && remoteProducts.length > 0) {
+      setProducts(remoteProducts);
+      setCatalogSource("supabase");
+    }
+  };
+
+  const loadProfileForUser = async (userId: string) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const { data } = await sb
+      .from("profiles")
+      .select("id, email, username, level, current_xp, rank, created_at")
+      .eq("id", userId)
+      .maybeSingle();
+    if (data) setProfile(data as ProfileRecord);
+  };
+
+  const refreshProfile = async () => {
+    if (user?.id) {
+      await loadProfileForUser(user.id);
+    }
+  };
+
   useEffect(() => {
     let active = true;
-    fetchProductsFromSupabase().then((remoteProducts) => {
-      if (active && remoteProducts && remoteProducts.length > 0) {
-        setProducts(remoteProducts);
-        setCatalogSource("supabase");
+    refreshProducts();
+
+    const sb = getSupabaseClient();
+    if (!sb) {
+      setAuthLoading(false);
+      return;
+    }
+
+    sb.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      const session = data.session;
+      if (session?.user) {
+        const u = session.user;
+        const email = u.email ?? "";
+        const prefix = email.split("@")[0] || "KEEPER";
+        setAccessToken(session.access_token);
+        setUserState({
+          id: u.id,
+          name:
+            (u.user_metadata?.full_name as string | undefined) ||
+            (u.user_metadata?.name as string | undefined) ||
+            prefix,
+          email,
+          memberId: `TRQ-${u.id.slice(0, 5).toUpperCase()}`,
+          provider: "google",
+          signedInAt: u.created_at,
+        });
+        loadProfileForUser(u.id);
+      }
+      setAuthLoading(false);
+    });
+
+    const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (session?.user) {
+        const u = session.user;
+        const email = u.email ?? "";
+        const prefix = email.split("@")[0] || "KEEPER";
+        setAccessToken(session.access_token);
+        setUserState({
+          id: u.id,
+          name:
+            (u.user_metadata?.full_name as string | undefined) ||
+            (u.user_metadata?.name as string | undefined) ||
+            prefix,
+          email,
+          memberId: `TRQ-${u.id.slice(0, 5).toUpperCase()}`,
+          provider: "google",
+          signedInAt: u.created_at,
+        });
+        loadProfileForUser(u.id);
+      } else {
+        setAccessToken(null);
+        setUserState(null);
+        setProfile(null);
       }
     });
+
     return () => {
       active = false;
+      sub.subscription.unsubscribe();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  const signInWithGoogle = async () => {
+    const sb = getSupabaseClient();
+    if (!sb) {
+      notify("SUPABASE ENV NOT CONFIGURED", "stamp");
+      return;
+    }
+    const { error } = await sb.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: `${window.location.origin}/`,
+      },
+    });
+    if (error) {
+      notify(`SIGN-IN ERROR: ${error.message}`, "stamp");
+    }
+  };
+
+  const signOut = async () => {
+    const sb = getSupabaseClient();
+    if (sb) {
+      await sb.auth.signOut();
+    }
+    setAccessToken(null);
+    setUserState(null);
+    setProfile(null);
+    notify("SIGNED OUT");
+  };
+
+  const isAdmin = isAdminEmail(user?.email);
 
   useEffect(() => {
     if (!hydrated) return;
@@ -218,6 +340,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         cart,
         orders,
         user,
+        profile,
+        accessToken,
+        isAdmin,
+        authLoading,
         cartOpen,
         authOpen,
         soundEnabled,
@@ -225,6 +351,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         setAuthOpen,
         toggleSound,
         playSound,
+        signInWithGoogle,
+        signOut,
+        refreshProfile,
+        refreshProducts,
         addToCart,
         updateQty,
         removeFromCart,

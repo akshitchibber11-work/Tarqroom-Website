@@ -6,18 +6,30 @@ import { usePathname } from "next/navigation";
 import { ShoppingBag, User, Menu, X, Volume2, VolumeX } from "lucide-react";
 import { useStore } from "./StoreProvider";
 
-const NAV_LINKS = [
+const BASE_NAV_LINKS = [
   { href: "/shop", label: "ARCHIVE" },
   { href: "/studio", label: "BUILD ROLL" },
   { href: "/shop?cat=blind-drops", label: "BLIND DROPS" },
   { href: "/shop?cat=posters", label: "POSTERS" },
-  { href: "/admin", label: "ADMIN" },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
-  const { cartCount, setCartOpen, setAuthOpen, user, soundEnabled, toggleSound } = useStore();
+  const {
+    cartCount,
+    setCartOpen,
+    setAuthOpen,
+    user,
+    profile,
+    isAdmin,
+    soundEnabled,
+    toggleSound,
+  } = useStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+
+  const navLinks = isAdmin
+    ? [...BASE_NAV_LINKS, { href: "/admin", label: "ADMIN" }]
+    : BASE_NAV_LINKS;
 
   return (
     <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
@@ -61,7 +73,7 @@ export function Navbar() {
         </Link>
 
         <nav className="hidden md:flex items-center gap-6">
-          {NAV_LINKS.map((link) => {
+          {navLinks.map((link) => {
             const active =
               link.href !== "/" && pathname === link.href.split("?")[0] && !link.href.includes("?");
             return (
@@ -99,10 +111,16 @@ export function Navbar() {
           <button
             onClick={() => setAuthOpen(true)}
             className="hidden sm:inline-flex items-center gap-2 border border-wire px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-bone/85 hover:border-bone transition-colors"
-            title="Archive Member ID"
+            title="Account"
           >
             <User className="w-3.5 h-3.5" />
-            <span>{user ? user.memberId.replace("TRQ-MEM-", "NO.") : "CLAIM NO."}</span>
+            <span>
+              {user
+                ? isAdmin
+                  ? "ADMIN"
+                  : (profile?.username ?? user.name).slice(0, 10)
+                : "SIGN IN"}
+            </span>
           </button>
 
           <button
@@ -129,7 +147,7 @@ export function Navbar() {
       {/* Mobile menu */}
       {mobileOpen && (
         <div className="md:hidden border-t border-wire bg-ink px-4 py-4 flex flex-col gap-3">
-          {NAV_LINKS.map((link) => (
+          {navLinks.map((link) => (
             <Link
               key={link.href}
               href={link.href}
