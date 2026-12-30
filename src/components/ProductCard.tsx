@@ -33,7 +33,7 @@ export function ProductCard({ product }: { product: Product }) {
   return (
     <Link
       href={`/product/${product.slug}`}
-      className="group flex flex-col border border-wire bg-surface hover:border-bone transition-colors duration-200"
+      className="group flex flex-col border border-wire bg-surface hover:border-bone transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
     >
       {/* Visual container */}
       <div className="relative p-5 sm:p-6 bg-[#101010] border-b border-wire flex items-center justify-center aspect-[4/5] overflow-hidden">
@@ -51,14 +51,14 @@ export function ProductCard({ product }: { product: Product }) {
 
         <button
           onClick={handleQuickAdd}
-          className="absolute bottom-3 right-3 z-10 bg-ink/90 border border-wire text-bone px-2.5 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 hover:bg-stamp hover:border-stamp transition-all"
+          className="btn-fluid absolute bottom-3 right-3 z-10 bg-ink/90 border border-wire text-bone px-2.5 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase flex items-center gap-1 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 hover:bg-stamp hover:border-stamp"
           aria-label={`Quick add ${product.title}`}
         >
           <Plus className="w-3 h-3" /> ADD
         </button>
 
         {isPoster ? (
-          <div className="w-[82%] h-[88%] border border-wire shadow-2xl transition-transform duration-300 group-hover:scale-[1.03]">
+          <div className="w-[82%] h-[88%] border border-wire shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]">
             <ArchiveArtwork
               variant={product.art}
               code={product.code}
@@ -66,7 +66,7 @@ export function ProductCard({ product }: { product: Product }) {
             />
           </div>
         ) : (
-          <div className="polaroid-frame w-[78%] transition-transform duration-300 group-hover:-rotate-1 group-hover:scale-[1.03]">
+          <div className="polaroid-frame w-[78%] group-hover:-rotate-1 group-hover:scale-[1.04] group-hover:shadow-[0_26px_48px_rgba(0,0,0,0.65)]">
             <div className="aspect-[4/4.3] w-full overflow-hidden">
               <ArchiveArtwork
                 variant={product.art}

@@ -10,6 +10,10 @@ export const metadata: Metadata = {
   title: "TARQROOM — Polaroid Publisher | India",
   description:
     "Raw, unfiltered Polaroid issues, letter editions, blind drops, and archival prints. Dispatched Pan-India.",
+  icons: {
+    icon: "/tarqroom-logo.png",
+    apple: "/tarqroom-logo.png",
+  },
 };
 
 export default function RootLayout({

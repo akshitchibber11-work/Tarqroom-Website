@@ -45,12 +45,15 @@ export function Navbar() {
 
       {/* Main navigation bar */}
       <div className="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-          <span className="w-7 h-7 bg-stamp text-bone font-display text-lg flex items-center justify-center leading-none">
-            T
-          </span>
+        <Link href="/" className="flex items-center gap-3 group shrink-0">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/tarqroom-logo.png"
+            alt="TARQROOM Seal"
+            className="w-10 h-10 rounded-full object-contain transition-transform duration-700 ease-out group-hover:rotate-[180deg] drop-shadow-[0_2px_10px_rgba(0,0,0,0.6)]"
+          />
           <div className="flex flex-col leading-none">
-            <span className="font-display text-2xl tracking-[0.04em] text-bone group-hover:text-stamp transition-colors">
+            <span className="font-display text-2xl tracking-[0.04em] text-bone group-hover:text-stamp transition-colors duration-300">
               TARQROOM
             </span>
             <span className="font-mono text-[8px] tracking-[0.26em] text-muted uppercase">

@@ -27,8 +27,16 @@ export function Footer() {
     <footer className="border-t border-wire bg-ink mt-24">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 grid grid-cols-1 md:grid-cols-12 gap-10">
         <div className="md:col-span-5 space-y-4">
-          <div className="font-display text-4xl tracking-wide text-bone leading-none">
-            TARQROOM<span className="text-stamp">.</span>
+          <div className="flex items-center gap-3.5">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/tarqroom-logo.png"
+              alt="TARQROOM Seal"
+              className="w-14 h-14 rounded-full object-contain animate-spin-slow drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]"
+            />
+            <div className="font-display text-4xl tracking-wide text-bone leading-none">
+              TARQROOM<span className="text-stamp">.</span>
+            </div>
           </div>
           <p className="text-sm text-muted max-w-sm leading-relaxed">
             An independent Indian Polaroid &amp; print publisher. Raw 35mm energy,

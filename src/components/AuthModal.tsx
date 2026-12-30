@@ -22,29 +22,37 @@ export function AuthModal() {
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/80 backdrop-blur-sm"
+        className="absolute inset-0 bg-black/80 backdrop-blur-sm backdrop-in"
         onClick={() => setAuthOpen(false)}
       />
-      <div className="relative w-full max-w-sm bg-ink border border-wire p-6 space-y-5 shadow-2xl">
+      <div className="relative w-full max-w-sm bg-ink border border-wire p-6 space-y-5 shadow-2xl modal-in">
         <button
           onClick={() => setAuthOpen(false)}
-          className="absolute top-4 right-4 text-muted hover:text-bone"
+          className="absolute top-4 right-4 text-muted hover:text-bone transition-colors"
           aria-label="Close modal"
         >
           <X className="w-4 h-4" />
         </button>
 
-        <div>
-          <span className="stamp-badge mb-3">MEMBER ACCESS</span>
-          <h2 className="font-display text-3xl text-bone tracking-wide">
-            {user ? "ARCHIVE MEMBER" : "JOIN THE ARCHIVE"}
-          </h2>
-          <p className="text-xs text-muted mt-1 leading-relaxed">
-            {user
-              ? `Signed in via ${user.provider.toUpperCase()} for order history & saved custom rolls.`
-              : "Sign in with Google for faster checkout, order tracking, and early drop access."}
-          </p>
+        <div className="flex items-start gap-3.5 pr-6">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/tarqroom-logo.png"
+            alt="TARQROOM Seal"
+            className="w-11 h-11 rounded-full object-contain shrink-0 mt-0.5"
+          />
+          <div>
+            <span className="stamp-badge mb-2">MEMBER ACCESS</span>
+            <h2 className="font-display text-3xl text-bone tracking-wide leading-none">
+              {user ? "ARCHIVE MEMBER" : "JOIN THE ARCHIVE"}
+            </h2>
+          </div>
         </div>
+        <p className="text-xs text-muted leading-relaxed">
+          {user
+            ? `Signed in via ${user.provider.toUpperCase()} for order history & saved custom rolls.`
+            : "Sign in with Google for faster checkout, order tracking, and early drop access."}
+        </p>
 
         {user ? (
           <div className="space-y-4">

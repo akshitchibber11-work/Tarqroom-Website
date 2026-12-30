@@ -32,10 +32,10 @@ export function CartDrawer() {
   return (
     <div className="fixed inset-0 z-[80] flex justify-end">
       <div
-        className="flex-1 bg-black/70 backdrop-blur-[2px]"
+        className="flex-1 bg-black/70 backdrop-blur-[2px] backdrop-in"
         onClick={() => setCartOpen(false)}
       />
-      <aside className="w-full max-w-md bg-ink border-l border-wire h-full flex flex-col shadow-2xl">
+      <aside className="w-full max-w-md bg-ink border-l border-wire h-full flex flex-col shadow-2xl drawer-in">
         <div className="px-5 py-4 border-b border-wire flex items-center justify-between">
           <div>
             <div className="font-display text-2xl tracking-wide text-bone leading-none">

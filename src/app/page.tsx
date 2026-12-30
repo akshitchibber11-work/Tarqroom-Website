@@ -15,6 +15,7 @@ import {
 import { useStore } from "@/components/StoreProvider";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
 import { ProductCard } from "@/components/ProductCard";
+import { Reveal } from "@/components/Reveal";
 
 const POLAROID_USES = [
   {
@@ -70,14 +71,17 @@ export default function HomePage() {
       <section className="relative border-b border-wire overflow-hidden">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
           <div className="lg:col-span-7 space-y-6">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3 hero-enter" style={{ animationDelay: "40ms" }}>
               <span className="stamp-solid">ISSUE 01 LIVE</span>
               <span className="font-mono text-[10px] tracking-[0.2em] text-muted uppercase">
                 ARCHIVE NO. 001 — INDIA
               </span>
             </div>
 
-            <h1 className="font-display text-[3.4rem] sm:text-[5rem] lg:text-[6.2rem] leading-[0.88] tracking-tight text-bone uppercase">
+            <h1
+              className="font-display text-[3.4rem] sm:text-[5rem] lg:text-[6.2rem] leading-[0.88] tracking-tight text-bone uppercase hero-enter"
+              style={{ animationDelay: "120ms" }}
+            >
               POLAROIDS,
               <br />
               NOT JUST
@@ -85,7 +89,10 @@ export default function HomePage() {
               <span className="text-stamp">POSTERS.</span>
             </h1>
 
-            <p className="text-base sm:text-lg text-bone/75 max-w-xl leading-relaxed">
+            <p
+              className="text-base sm:text-lg text-bone/75 max-w-xl leading-relaxed hero-enter"
+              style={{ animationDelay: "220ms" }}
+            >
               Stickers had their moment. Posters are everywhere.{" "}
               <span className="text-bone font-medium">
                 TARQROOM is an unfiltered Polaroid publisher
@@ -95,7 +102,10 @@ export default function HomePage() {
             </p>
 
             {/* Transparent price strip */}
-            <div className="flex flex-wrap gap-x-6 gap-y-2 py-3 border-y border-wire font-mono text-[11px] tracking-[0.14em] uppercase">
+            <div
+              className="flex flex-wrap gap-x-6 gap-y-2 py-3 border-y border-wire font-mono text-[11px] tracking-[0.14em] uppercase hero-enter"
+              style={{ animationDelay: "300ms" }}
+            >
               <span>
                 POLAROID <strong className="text-stamp">₹25</strong>
               </span>
@@ -111,25 +121,36 @@ export default function HomePage() {
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-2">
+            <div
+              className="flex flex-wrap gap-3 pt-2 hero-enter"
+              style={{ animationDelay: "380ms" }}
+            >
               <Link
                 href="/shop?cat=polaroid-issues"
-                className="bg-stamp text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-stampDark transition-colors"
+                className="btn-fluid bg-stamp text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-stampDark"
               >
                 SHOP ISSUE 01 <ArrowRight className="w-4 h-4" />
               </Link>
               <Link
                 href="/studio"
-                className="border border-bone text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-bone hover:text-ink transition-colors"
+                className="btn-fluid border border-bone text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-bone hover:text-ink"
               >
                 <Upload className="w-3.5 h-3.5" /> BUILD YOUR ROLL
               </Link>
             </div>
           </div>
 
-          {/* Right Polaroid stack visual */}
+          {/* Right Polaroid stack visual + rotating circular seal */}
           <div className="lg:col-span-5 relative flex items-center justify-center min-h-[380px] sm:min-h-[450px]">
-            <div className="absolute -left-2 sm:left-2 top-8 w-44 sm:w-52 polaroid-frame -rotate-12 z-10 transition-transform hover:-rotate-6">
+            {/* Rotating TARQROOM seal stamp */}
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/tarqroom-logo.png"
+              alt="TARQROOM Official Seal"
+              className="absolute -top-2 right-0 sm:right-4 w-20 h-20 sm:w-24 sm:h-24 rounded-full object-contain z-40 animate-spin-slow drop-shadow-[0_10px_24px_rgba(0,0,0,0.75)]"
+            />
+
+            <div className="absolute -left-2 sm:left-2 top-8 w-44 sm:w-52 polaroid-frame animate-float-a z-10 hover:z-40 hover:scale-[1.04]">
               <div className="aspect-square">
                 <ArchiveArtwork variant="monochrome-roof" code="TRQ-003" />
               </div>
@@ -139,7 +160,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="relative w-52 sm:w-64 polaroid-frame rotate-2 z-20 transition-transform hover:rotate-0 hover:scale-[1.03]">
+            <div className="relative w-52 sm:w-64 polaroid-frame animate-float-b z-20 hover:z-40 hover:scale-[1.05]">
               <div className="aspect-[4/4.3]">
                 <ArchiveArtwork variant="after-hours" code="TRQ-001" />
               </div>
@@ -149,7 +170,7 @@ export default function HomePage() {
               </div>
             </div>
 
-            <div className="absolute -right-1 sm:right-2 bottom-2 w-40 sm:w-48 polaroid-frame rotate-12 z-30 transition-transform hover:rotate-6">
+            <div className="absolute -right-1 sm:right-2 bottom-2 w-40 sm:w-48 polaroid-frame animate-float-c z-30 hover:z-40 hover:scale-[1.04]">
               <div className="aspect-square">
                 <ArchiveArtwork variant="letter-seal" code="TRQ-LTR" />
               </div>
@@ -178,28 +199,32 @@ export default function HomePage() {
 
       {/* POLAROID ISSUES GRID */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
-          <div>
-            <span className="stamp-badge mb-3">THE FLAGSHIP</span>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
-              POLAROID ISSUES
-            </h2>
-            <p className="text-sm text-muted mt-2 max-w-lg">
-              Published in curated sets of 9 (₹225) and 18 (₹450). Zero wasted
-              frames, stamped sleeves, ready to gift or grid.
-            </p>
+        <Reveal>
+          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+            <div>
+              <span className="stamp-badge mb-3">THE FLAGSHIP</span>
+              <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+                POLAROID ISSUES
+              </h2>
+              <p className="text-sm text-muted mt-2 max-w-lg">
+                Published in curated sets of 9 (₹225) and 18 (₹450). Zero wasted
+                frames, stamped sleeves, ready to gift or grid.
+              </p>
+            </div>
+            <Link
+              href="/shop?cat=polaroid-issues"
+              className="font-mono text-[11px] tracking-[0.16em] uppercase text-bone hover:text-stamp inline-flex items-center gap-1.5 border-b border-wire pb-1"
+            >
+              VIEW ALL ARCHIVES <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
           </div>
-          <Link
-            href="/shop?cat=polaroid-issues"
-            className="font-mono text-[11px] tracking-[0.16em] uppercase text-bone hover:text-stamp inline-flex items-center gap-1.5 border-b border-wire pb-1"
-          >
-            VIEW ALL ARCHIVES <ArrowRight className="w-3.5 h-3.5" />
-          </Link>
-        </div>
+        </Reveal>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {polaroidFeatured.map((product) => (
-            <ProductCard key={product.id} product={product} />
+          {polaroidFeatured.map((product, i) => (
+            <Reveal key={product.id} delayMs={i * 70}>
+              <ProductCard product={product} />
+            </Reveal>
           ))}
         </div>
       </section>
@@ -334,31 +359,41 @@ export default function HomePage() {
 
       {/* UNBOXING RITUAL — tasteful, zero cost leaks */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
-        <div className="border border-wire kraft-surface p-8 sm:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center">
-          <div className="md:col-span-8 space-y-3">
-            <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-ink/70">
-              // PACKING RITUAL
+        <Reveal>
+          <div className="border border-wire kraft-surface p-8 sm:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative overflow-hidden">
+            <div className="md:col-span-7 space-y-3">
+              <div className="font-mono text-[10px] tracking-[0.22em] uppercase text-ink/70">
+                // PACKING RITUAL
+              </div>
+              <h2 className="font-display text-3xl sm:text-5xl tracking-wide leading-none uppercase text-ink">
+                SEALED IN KRAFT.
+                <br />
+                STAMPED BY HAND.
+              </h2>
+              <p className="text-sm text-ink/80 max-w-xl leading-relaxed">
+                Every TARQROOM order leaves in a protective clear sleeve inside a
+                signature raw kraft envelope marked with our archive seal — built
+                to feel like receiving a record or a letter, not a courier parcel.
+              </p>
+              <div className="pt-2">
+                <Link
+                  href="/studio"
+                  className="btn-fluid bg-ink text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2 hover:bg-stamp"
+                >
+                  START YOUR ROLL <ArrowRight className="w-4 h-4" />
+                </Link>
+              </div>
             </div>
-            <h2 className="font-display text-3xl sm:text-5xl tracking-wide leading-none uppercase text-ink">
-              SEALED IN KRAFT.
-              <br />
-              STAMPED BY HAND.
-            </h2>
-            <p className="text-sm text-ink/80 max-w-xl leading-relaxed">
-              Every TARQROOM order leaves in a protective clear sleeve inside a
-              signature raw kraft envelope marked with our archive seal — built
-              to feel like receiving a record or a letter, not a courier parcel.
-            </p>
+            <div className="md:col-span-5 flex items-center justify-center md:justify-end">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/tarqroom-logo.png"
+                alt="TARQROOM Official Envelope Seal"
+                className="w-36 h-36 sm:w-44 sm:h-44 rounded-full object-contain animate-spin-slow drop-shadow-[0_14px_28px_rgba(20,16,11,0.45)]"
+              />
+            </div>
           </div>
-          <div className="md:col-span-4 flex md:justify-end">
-            <Link
-              href="/studio"
-              className="bg-ink text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2 hover:bg-stamp transition-colors"
-            >
-              START YOUR ROLL <ArrowRight className="w-4 h-4" />
-            </Link>
-          </div>
-        </div>
+        </Reveal>
       </section>
     </div>
   );
