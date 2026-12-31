@@ -30,6 +30,7 @@ const SAMPLE_ARTS: ArtVariant[] = [
   "midnight-highway",
 ];
 
+const CUSTOM_PRODUCT_UUID = "00000000-0000-4000-8000-000000000025";
 const PRICE_PER_FRAME = 25;
 const ROLL_SIZE = 9;
 
@@ -68,8 +69,8 @@ export default function StudioPage() {
 
     addToCart({
       key: `custom-single-${frame.id}-${rollStyle}`,
-      productId: "custom-single",
-      slug: "issue-01-after-hours",
+      productId: CUSTOM_PRODUCT_UUID,
+      slug: "custom-polaroid-frame",
       code: "TRQ-CUST",
       title: label,
       variantLabel:
@@ -170,13 +171,13 @@ export default function StudioPage() {
 
     addToCart({
       key: `custom-roll-${rollStyle}-${Date.now()}`,
-      productId: "custom-roll",
-      slug: "issue-01-after-hours",
+      productId: CUSTOM_PRODUCT_UUID,
+      slug: "custom-polaroid-frame",
       code: "TRQ-CUST",
       title: `CUSTOM ${styleLabel.toUpperCase()}`,
       variantLabel: `${frames.length} Single-Sided Frames`,
-      unitPrice: totalPrice,
-      qty: 1,
+      unitPrice: PRICE_PER_FRAME,
+      qty: frames.length,
       art: "after-hours",
       imageUrl: frames[0].isSample ? undefined : frames[0].src,
       accentHex: "#D92B2B",

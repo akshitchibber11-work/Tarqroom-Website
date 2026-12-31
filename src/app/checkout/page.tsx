@@ -64,13 +64,20 @@ export default function CheckoutPage() {
     setProcessing(true);
     setErrorMsg("");
 
+    const CUSTOM_PRODUCT_UUID = "00000000-0000-4000-8000-000000000025";
+
     try {
       const result = await submitOrderAndNotify(
         {
           items: cart.map((item) => ({
-            product_id: item.productId,
+            product_id:
+              item.productId === "custom-single" || item.productId === "custom-roll"
+                ? CUSTOM_PRODUCT_UUID
+                : item.productId,
             quantity: item.qty,
-            variant: item.variantLabel,
+            variant: item.customMeta
+              ? `${item.variantLabel} · ${item.customMeta}`
+              : item.variantLabel,
           })),
           customer_name: name,
           customer_email: email,
