@@ -31,14 +31,31 @@ export function ArchiveArtwork({
   }, [imageUrl]);
 
   if (imageUrl && !imgFailed) {
+    // Route remote Supabase Storage images through Next.js on-the-fly WebP optimizer
+    // for crisp, tiny thumbnails on mobile /shop while keeping full-res originals in Supabase!
+    const isSupabasePublic =
+      imageUrl.includes(".supabase.co/storage/v1/object/public/") &&
+      fit !== "contain";
+    const displaySrc = isSupabasePublic
+      ? `/_next/image?url=${encodeURIComponent(imageUrl)}&w=640&q=75`
+      : imageUrl;
+
     return (
       <div className={`relative w-full h-full overflow-hidden bg-concrete ${className}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src={imageUrl}
+          src={displaySrc}
           alt={code}
           loading="lazy"
-          onError={() => setImgFailed(true)}
+          decoding="async"
+          onError={(e) => {
+            // If optimizer route fails locally/offline, try raw URL once before fallback art
+            if (e.currentTarget.src !== imageUrl && displaySrc !== imageUrl) {
+              e.currentTarget.src = imageUrl;
+            } else {
+              setImgFailed(true);
+            }
+          }}
           className={`w-full h-full ${
             fit === "contain" ? "object-contain bg-ink" : "object-cover"
           } contrast-[1.06] saturate-[0.92]`}
