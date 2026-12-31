@@ -25,10 +25,24 @@ import {
   getSupabaseClient,
   SUPABASE_DESIGNS_BUCKET,
 } from "@/lib/supabaseClient";
-import { sendOrderApprovedEmail } from "@/lib/orderService";
 import { useStore } from "@/components/StoreProvider";
 
 type Tab = "orders" | "upload" | "catalog" | "folders" | "codes";
+
+type FulfillmentStage =
+  | "order_placed"
+  | "order_confirmed"
+  | "order_ready"
+  | "out_for_delivery"
+  | "delivered";
+
+const FULFILLMENT_STAGES: { key: FulfillmentStage; label: string }[] = [
+  { key: "order_placed", label: "Placed" },
+  { key: "order_confirmed", label: "Confirmed" },
+  { key: "order_ready", label: "Ready" },
+  { key: "out_for_delivery", label: "Out" },
+  { key: "delivered", label: "Delivered" },
+];
 
 interface DbOrder {
   id: string;
@@ -41,7 +55,7 @@ interface DbOrder {
   subtotal: number;
   total_amount: number;
   payment_status: "pending_verification" | "paid" | "cancelled";
-  fulfillment_status: "queued" | "printed" | "handed_over";
+  fulfillment_status: FulfillmentStage;
   dispatch_date?: string | null;
   xp_awarded?: number;
   created_at: string;
@@ -282,7 +296,7 @@ export default function AdminPage() {
     if (!sb) return;
     setConfirmBusy(true);
     try {
-      // Server-side admin-only RPC: marks paid, stores dispatch_date, awards XP idempotently
+      // Server-side admin-only RPC: marks paid, advances stage to order_confirmed, saves dispatch date, awards XP
       const { data, error } = await sb.rpc("approve_tarqroom_order", {
         p_order_id: approvingOrder.id,
         p_dispatch_date: dispatchDate.trim(),
@@ -294,34 +308,16 @@ export default function AdminPage() {
           ? Number((data as { xp_awarded: number }).xp_awarded)
           : 0;
 
-      // Send customer confirmation via server-side Resend API ONLY after admin approves!
-      const emailRes = await sendOrderApprovedEmail(
-        {
-          order_code: approvingOrder.order_code,
-          customer_name: approvingOrder.customer_name,
-          customer_email: approvingOrder.customer_email,
-          address: approvingOrder.address,
-          total_amount: approvingOrder.total_amount,
-          dispatch_date: dispatchDate.trim(),
-          items: (approvingOrder.order_items ?? []).map((it) => ({
-            product_id: it.id,
-            title: it.title_snapshot,
-            variant: it.variant,
-            image_url: it.image_url_snapshot,
-            quantity: it.quantity,
-            unit_price: it.unit_price_snapshot,
-            line_total: it.unit_price_snapshot * it.quantity,
-          })),
-        },
-        accessToken ?? undefined
-      );
-
       setOrders((prev) =>
         prev.map((row) =>
           row.id === approvingOrder.id
             ? {
                 ...row,
                 payment_status: "paid",
+                fulfillment_status:
+                  row.fulfillment_status === "order_placed"
+                    ? "order_confirmed"
+                    : row.fulfillment_status,
                 dispatch_date: dispatchDate.trim(),
                 xp_awarded: xpAwarded || row.xp_awarded,
               }
@@ -329,17 +325,10 @@ export default function AdminPage() {
         )
       );
       setApprovingOrder(null);
-      if (emailRes.sent) {
-        notify(
-          `APPROVED ${approvingOrder.order_code} · +${xpAwarded} XP · EMAIL SENT`,
-          "stamp"
-        );
-      } else {
-        notify(
-          `APPROVED (+${xpAwarded} XP) BUT EMAIL FAILED: ${emailRes.error ?? "Check EmailJS config"}`,
-          "stamp"
-        );
-      }
+      notify(
+        `CONFIRMED ${approvingOrder.order_code} · +${xpAwarded} XP · LIVE IN MY ORDERS`,
+        "stamp"
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Approval failed.";
       notify(msg, "stamp");
@@ -661,7 +650,10 @@ export default function AdminPage() {
     (o) => o.payment_status === "pending_verification"
   ).length;
   const toPrint = orders.filter(
-    (o) => o.payment_status === "paid" && o.fulfillment_status === "queued"
+    (o) =>
+      o.payment_status === "paid" &&
+      (o.fulfillment_status === "order_placed" ||
+        o.fulfillment_status === "order_confirmed")
   ).length;
   const liveProducts = products.filter((p) => p.is_active).length;
 
@@ -850,14 +842,16 @@ export default function AdminPage() {
                           value={o.fulfillment_status}
                           onChange={(e) =>
                             updateOrderField(o.id, {
-                              fulfillment_status: e.target.value as DbOrder["fulfillment_status"],
+                              fulfillment_status: e.target.value as FulfillmentStage,
                             })
                           }
                           className="bg-ink border border-wire px-2 py-2 text-[10px] text-bone uppercase"
                         >
-                          <option value="queued">queued</option>
-                          <option value="printed">printed</option>
-                          <option value="handed_over">handed_over</option>
+                          {FULFILLMENT_STAGES.map((st) => (
+                            <option key={st.key} value={st.key}>
+                              {st.label}
+                            </option>
+                          ))}
                         </select>
                       </div>
 
@@ -996,19 +990,31 @@ export default function AdminPage() {
                           )}
                         </td>
                         <td className="px-4 py-3.5 align-top">
-                          <select
-                            value={o.fulfillment_status}
-                            onChange={(e) =>
-                              updateOrderField(o.id, {
-                                fulfillment_status: e.target.value as DbOrder["fulfillment_status"],
-                              })
-                            }
-                            className="bg-ink border border-wire px-2 py-1.5 text-[10px] text-bone uppercase"
-                          >
-                            <option value="queued">queued</option>
-                            <option value="printed">printed</option>
-                            <option value="handed_over">handed_over</option>
-                          </select>
+                          <div className="flex flex-wrap gap-1 max-w-[230px]">
+                            {FULFILLMENT_STAGES.map((st) => {
+                              const active = o.fulfillment_status === st.key;
+                              return (
+                                <button
+                                  key={st.key}
+                                  type="button"
+                                  onClick={() =>
+                                    updateOrderField(o.id, {
+                                      fulfillment_status: st.key,
+                                    })
+                                  }
+                                  className={`px-2 py-1 border text-[9px] uppercase font-bold transition-colors ${
+                                    active
+                                      ? st.key === "delivered"
+                                        ? "border-emerald-500 bg-emerald-500/20 text-emerald-400"
+                                        : "border-stamp bg-stamp text-bone"
+                                      : "border-wire bg-ink text-muted hover:border-bone hover:text-bone"
+                                  }`}
+                                >
+                                  {st.label}
+                                </button>
+                              );
+                            })}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 align-top text-right whitespace-nowrap space-x-1.5">
                           <button
@@ -1643,9 +1649,11 @@ export default function AdminPage() {
             </div>
 
             <p className="font-mono text-[10px] text-muted leading-relaxed">
-              Clicking YES marks this order <strong className="text-emerald-400">PAID</strong>,
-              credits the buyer&rsquo;s XP server-side, and sends their EmailJS
-              confirmation with item table &amp; dispatch date.
+              Clicking YES marks this order{" "}
+              <strong className="text-emerald-400">PAID</strong>, moves it to{" "}
+              <strong className="text-bone">Order Confirmed</strong> on the
+              buyer&rsquo;s <strong>My Orders</strong> tracker, and credits XP
+              server-side.
             </p>
 
             <div className="grid grid-cols-2 gap-2.5">
