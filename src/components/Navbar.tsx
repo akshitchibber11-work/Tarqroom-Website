@@ -10,8 +10,8 @@ import { ProfileCardPopover } from "./ProfileCardPopover";
 const BASE_NAV_LINKS = [
   { href: "/shop", label: "ARCHIVE" },
   { href: "/studio", label: "BUILD ROLL" },
-  { href: "/shop?cat=blind-drops", label: "BLIND DROPS" },
   { href: "/shop?cat=posters", label: "POSTERS" },
+  { href: "/leaderboard", label: "LEADERBOARD" },
 ];
 
 export function Navbar() {

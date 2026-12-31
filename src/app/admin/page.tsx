@@ -16,12 +16,16 @@ import {
   Search,
   Folder,
   FolderPlus,
+  Download,
+  X,
 } from "lucide-react";
+import JSZip from "jszip";
 import {
   ADMIN_EMAILS,
   getSupabaseClient,
   SUPABASE_DESIGNS_BUCKET,
 } from "@/lib/supabaseClient";
+import { sendOrderApprovedEmail } from "@/lib/orderService";
 import { useStore } from "@/components/StoreProvider";
 
 type Tab = "orders" | "upload" | "catalog" | "folders" | "codes";
@@ -38,6 +42,8 @@ interface DbOrder {
   total_amount: number;
   payment_status: "pending_verification" | "paid" | "cancelled";
   fulfillment_status: "queued" | "printed" | "handed_over";
+  dispatch_date?: string | null;
+  xp_awarded?: number;
   created_at: string;
   order_items?: {
     id: string;
@@ -119,6 +125,16 @@ export default function AdminPage() {
   const [newFolderName, setNewFolderName] = React.useState("");
   const [newFolderDesc, setNewFolderDesc] = React.useState("");
 
+  // Order Approval confirmation modal state
+  const [approvingOrder, setApprovingOrder] = React.useState<DbOrder | null>(null);
+  const [dispatchDate, setDispatchDate] = React.useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 2);
+    return d.toISOString().slice(0, 10);
+  });
+  const [confirmBusy, setConfirmBusy] = React.useState(false);
+  const [zippingId, setZippingId] = React.useState<string | null>(null);
+
   // Claim code form state
   const [newCode, setNewCode] = React.useState("");
   const [newCodeXp, setNewCodeXp] = React.useState(50);
@@ -133,7 +149,7 @@ export default function AdminPage() {
       sb
         .from("orders")
         .select(
-          "id, order_code, customer_name, customer_email, ig_handle, address, note, subtotal, total_amount, payment_status, fulfillment_status, created_at, order_items(id, title_snapshot, variant, quantity, unit_price_snapshot, image_url_snapshot)"
+          "id, order_code, customer_name, customer_email, ig_handle, address, note, subtotal, total_amount, payment_status, fulfillment_status, dispatch_date, xp_awarded, created_at, order_items(id, title_snapshot, variant, quantity, unit_price_snapshot, image_url_snapshot)"
         )
         .order("created_at", { ascending: false }),
       sb
@@ -248,8 +264,132 @@ export default function AdminPage() {
     notify("ORDER UPDATED IN SUPABASE", "stamp");
   };
 
+  const confirmApproveOrder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!approvingOrder) return;
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    setConfirmBusy(true);
+    try {
+      // Server-side admin-only RPC: marks paid, stores dispatch_date, awards XP idempotently
+      const { data, error } = await sb.rpc("approve_tarqroom_order", {
+        p_order_id: approvingOrder.id,
+        p_dispatch_date: dispatchDate.trim(),
+      });
+      if (error) throw new Error(error.message);
+
+      const xpAwarded =
+        data && typeof data === "object" && "xp_awarded" in data
+          ? Number((data as { xp_awarded: number }).xp_awarded)
+          : 0;
+
+      // Send customer confirmation EmailJS ONLY after admin approves!
+      let emailMode: "live" | "preview" = "preview";
+      try {
+        const emailRes = await sendOrderApprovedEmail({
+          order_code: approvingOrder.order_code,
+          customer_name: approvingOrder.customer_name,
+          customer_email: approvingOrder.customer_email,
+          address: approvingOrder.address,
+          total_amount: approvingOrder.total_amount,
+          dispatch_date: dispatchDate.trim(),
+          items: (approvingOrder.order_items ?? []).map((it) => ({
+            product_id: it.id,
+            title: it.title_snapshot,
+            variant: it.variant,
+            image_url: it.image_url_snapshot,
+            quantity: it.quantity,
+            unit_price: it.unit_price_snapshot,
+            line_total: it.unit_price_snapshot * it.quantity,
+          })),
+        });
+        emailMode = emailRes.mode;
+      } catch (emailErr) {
+        console.error("[TARQROOM EmailJS Error]", emailErr);
+      }
+
+      setOrders((prev) =>
+        prev.map((row) =>
+          row.id === approvingOrder.id
+            ? {
+                ...row,
+                payment_status: "paid",
+                dispatch_date: dispatchDate.trim(),
+                xp_awarded: xpAwarded || row.xp_awarded,
+              }
+            : row
+        )
+      );
+      setApprovingOrder(null);
+      notify(
+        `APPROVED ${approvingOrder.order_code} · +${xpAwarded} XP · EMAIL ${emailMode.toUpperCase()}`,
+        "stamp"
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Approval failed.";
+      notify(msg, "stamp");
+    } finally {
+      setConfirmBusy(false);
+    }
+  };
+
+  const downloadOrderZip = async (order: DbOrder) => {
+    setZippingId(order.id);
+    try {
+      const zip = new JSZip();
+      const summaryLines = [
+        `TARQROOM ORDER: ${order.order_code}`,
+        `Customer: ${order.customer_name}`,
+        `Email: ${order.customer_email}`,
+        `IG Handle: ${order.ig_handle || "-"}`,
+        `Address: ${order.address}`,
+        `Note: ${order.note || "-"}`,
+        `Payment: ${order.payment_status}`,
+        `Dispatch Date: ${order.dispatch_date || "TBD"}`,
+        `Total: ₹${order.total_amount}`,
+        ``,
+        `ITEMS:`,
+        ...(order.order_items ?? []).map(
+          (it, idx) =>
+            `${idx + 1}. ${it.title_snapshot} (${it.variant}) × ${it.quantity} — ₹${it.unit_price_snapshot * it.quantity}\n   URL: ${it.image_url_snapshot}`
+        ),
+      ];
+      zip.file("ORDER_SUMMARY.txt", summaryLines.join("\n"));
+
+      const items = order.order_items ?? [];
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        try {
+          const res = await fetch(it.image_url_snapshot);
+          if (!res.ok) continue;
+          const blob = await res.blob();
+          const ext = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+          const safeTitle = it.title_snapshot.replace(/[^a-z0-9]+/gi, "_").slice(0, 28);
+          zip.file(`${String(i + 1).padStart(2, "0")}_${safeTitle}_x${it.quantity}.${ext}`, blob);
+        } catch {
+          // Image URL unavailable — still included inside ORDER_SUMMARY.txt
+        }
+      }
+
+      const content = await zip.generateAsync({ type: "blob" });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `TRQ-${order.order_code}-ORDER.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      notify(`DOWNLOADED TRQ-${order.order_code}-ORDER.zip`, "stamp");
+    } catch {
+      notify("ZIP EXPORT FAILED", "stamp");
+    } finally {
+      setZippingId(null);
+    }
+  };
+
   const handleXpPlaceholder = (orderCode: string) => {
-    notify(`XP AWARD FOR ${orderCode} (PLACEHOLDER — NEXT STEP)`, "stamp");
+    notify(`APPROVE ${orderCode} TO AUTO-AWARD XP`, "stamp");
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -626,14 +766,15 @@ export default function AdminPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
-                          onClick={() =>
-                            updateOrderField(o.id, {
-                              payment_status:
-                                o.payment_status === "paid"
-                                  ? "pending_verification"
-                                  : "paid",
-                            })
-                          }
+                          onClick={() => {
+                            if (o.payment_status === "paid") {
+                              updateOrderField(o.id, {
+                                payment_status: "pending_verification",
+                              });
+                            } else {
+                              setApprovingOrder(o);
+                            }
+                          }}
                           className={`py-2 px-2.5 border text-[10px] font-bold uppercase flex items-center justify-between transition-colors ${
                             o.payment_status === "paid"
                               ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
@@ -668,25 +809,34 @@ export default function AdminPage() {
                         </select>
                       </div>
 
-                    <div className="flex gap-2">
-                      <button
-                        onClick={() =>
-                          copyText(
-                            `${o.order_code} | ${o.customer_name} | ₹${o.total_amount} | ${o.address}`,
-                            o.order_code
-                          )
-                        }
-                        className="flex-1 py-2 border border-wire text-bone text-[10px] uppercase inline-flex items-center justify-center gap-1"
-                      >
-                        <Copy className="w-3 h-3" /> COPY
-                      </button>
-                      <button
-                        onClick={() => handleXpPlaceholder(o.order_code)}
-                        className="flex-1 py-2 border border-stamp/60 text-stamp text-[10px] uppercase inline-flex items-center justify-center gap-1"
-                      >
-                        <Sparkles className="w-3 h-3" /> AWARD XP
-                      </button>
-                    </div>
+                      {o.dispatch_date && (
+                        <div className="text-[9px] text-emerald-400">
+                          DISPATCH: {o.dispatch_date}
+                          {o.xp_awarded ? ` · +${o.xp_awarded} XP CREDITED` : ""}
+                        </div>
+                      )}
+
+                      <div className="flex gap-2">
+                        <button
+                          onClick={() => downloadOrderZip(o)}
+                          disabled={zippingId === o.id}
+                          className="flex-1 py-2 border border-wire text-bone text-[10px] uppercase inline-flex items-center justify-center gap-1 hover:border-bone disabled:opacity-50"
+                        >
+                          <Download className="w-3 h-3" />{" "}
+                          {zippingId === o.id ? "ZIPPING..." : "ZIP"}
+                        </button>
+                        <button
+                          onClick={() =>
+                            copyText(
+                              `${o.order_code} | ${o.customer_name} | ₹${o.total_amount} | ${o.address}`,
+                              o.order_code
+                            )
+                          }
+                          className="flex-1 py-2 border border-wire text-bone text-[10px] uppercase inline-flex items-center justify-center gap-1"
+                        >
+                          <Copy className="w-3 h-3" /> COPY
+                        </button>
+                      </div>
                   </div>
                 ))}
               </div>
@@ -748,14 +898,15 @@ export default function AdminPage() {
                         <td className="px-4 py-3.5 align-top">
                           <button
                             type="button"
-                            onClick={() =>
-                              updateOrderField(o.id, {
-                                payment_status:
-                                  o.payment_status === "paid"
-                                    ? "pending_verification"
-                                    : "paid",
-                              })
-                            }
+                            onClick={() => {
+                              if (o.payment_status === "paid") {
+                                updateOrderField(o.id, {
+                                  payment_status: "pending_verification",
+                                });
+                              } else {
+                                setApprovingOrder(o);
+                              }
+                            }}
                             className={`px-2.5 py-1.5 border text-[10px] font-bold uppercase inline-flex items-center gap-2 transition-colors ${
                               o.payment_status === "paid"
                                 ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
@@ -763,7 +914,7 @@ export default function AdminPage() {
                             }`}
                             title="Toggle payment verified / pending (RLS admin-only)"
                           >
-                            <span>{o.payment_status === "paid" ? "PAID" : "PENDING"}</span>
+                            <span>{o.payment_status === "paid" ? "PAID" : "UNPAID"}</span>
                             <span
                               className={`w-7 h-3.5 rounded-full relative inline-flex items-center transition-colors ${
                                 o.payment_status === "paid" ? "bg-emerald-500" : "bg-wire"
@@ -776,6 +927,12 @@ export default function AdminPage() {
                               />
                             </span>
                           </button>
+                          {o.dispatch_date && (
+                            <div className="text-[9px] text-emerald-400 mt-1">
+                              {o.dispatch_date}
+                              {o.xp_awarded ? ` · +${o.xp_awarded} XP` : ""}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3.5 align-top">
                           <select
@@ -794,6 +951,15 @@ export default function AdminPage() {
                         </td>
                         <td className="px-4 py-3.5 align-top text-right whitespace-nowrap space-x-1.5">
                           <button
+                            onClick={() => downloadOrderZip(o)}
+                            disabled={zippingId === o.id}
+                            className="px-2 py-1.5 border border-wire text-bone hover:border-bone text-[9px] uppercase inline-flex items-center gap-1 disabled:opacity-50"
+                            title="Download order images + summary ZIP"
+                          >
+                            <Download className="w-3 h-3" />
+                            {zippingId === o.id ? "..." : "ZIP"}
+                          </button>
+                          <button
                             onClick={() =>
                               copyText(
                                 `${o.order_code} | ${o.customer_name} | ₹${o.total_amount} | ${o.address}`,
@@ -804,13 +970,6 @@ export default function AdminPage() {
                             title="Copy order summary"
                           >
                             <Copy className="w-3 h-3" />
-                          </button>
-                          <button
-                            onClick={() => handleXpPlaceholder(o.order_code)}
-                            className="px-2 py-1.5 border border-stamp/60 text-stamp hover:bg-stamp hover:text-bone text-[9px] uppercase inline-flex items-center gap-1 transition-colors"
-                            title="Award XP (placeholder — ready for next step)"
-                          >
-                            <Sparkles className="w-3 h-3" /> XP
                           </button>
                         </td>
                       </tr>
@@ -1367,6 +1526,76 @@ export default function AdminPage() {
               </tbody>
             </table>
           </div>
+        </div>
+      )}
+      {/* Confirm Order Approval + Dispatch Date Modal */}
+      {approvingOrder && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm backdrop-in"
+            onClick={() => !confirmBusy && setApprovingOrder(null)}
+          />
+          <form
+            onSubmit={confirmApproveOrder}
+            className="relative w-full max-w-sm bg-ink border border-stamp p-6 space-y-5 shadow-2xl modal-in"
+          >
+            <button
+              type="button"
+              onClick={() => setApprovingOrder(null)}
+              className="absolute top-4 right-4 text-muted hover:text-bone"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+
+            <div className="space-y-1.5">
+              <span className="stamp-solid">CONFIRM PAYMENT</span>
+              <h2 className="font-display text-3xl tracking-wide uppercase">
+                CONFIRM ORDER?
+              </h2>
+              <p className="font-mono text-[11px] text-muted">
+                {approvingOrder.order_code} · {approvingOrder.customer_name} ·{" "}
+                <strong className="text-bone">₹{approvingOrder.total_amount}</strong>
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase">
+                DISPATCH DATE (INCLUDED IN EMAIL)
+              </label>
+              <input
+                type="date"
+                required
+                value={dispatchDate}
+                onChange={(e) => setDispatchDate(e.target.value)}
+                className="w-full bg-surface border border-wire px-3.5 py-2.5 font-mono text-xs text-bone focus:outline-none focus:border-bone"
+              />
+            </div>
+
+            <p className="font-mono text-[10px] text-muted leading-relaxed">
+              Clicking YES marks this order <strong className="text-emerald-400">PAID</strong>,
+              credits the buyer&rsquo;s XP server-side, and sends their EmailJS
+              confirmation with item table &amp; dispatch date.
+            </p>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={confirmBusy}
+                onClick={() => setApprovingOrder(null)}
+                className="py-2.5 border border-wire text-bone font-mono text-[11px] uppercase hover:border-bone disabled:opacity-50"
+              >
+                NO
+              </button>
+              <button
+                type="submit"
+                disabled={confirmBusy}
+                className="py-2.5 bg-stamp text-bone font-mono text-[11px] font-bold uppercase hover:bg-stampDark disabled:opacity-50"
+              >
+                {confirmBusy ? "APPROVING..." : "YES, CONFIRM"}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

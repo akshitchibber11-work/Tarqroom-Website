@@ -1,6 +1,6 @@
 import type { ExhaustedRelease, OrderRecord, Product } from "./types";
 
-export const MIN_ORDER_AMOUNT = 225; // 1 full Issue (9 Polaroids @ ₹25)
+export const MIN_ORDER_AMOUNT = 249; // Minimum Order Value (without delivery)
 export const FREE_SHIPPING_THRESHOLD = 499;
 export const FLAT_SHIPPING_FEE = 29;
 

@@ -6,6 +6,7 @@ import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { AuthModal } from "@/components/AuthModal";
+import { MovBar } from "@/components/MovBar";
 
 export const metadata: Metadata = {
   title: "TARQROOM — Polaroids & Posters | Dehradun",
@@ -43,6 +44,7 @@ export default function RootLayout({
           <Footer />
           <CartDrawer />
           <AuthModal />
+          <MovBar />
         </StoreProvider>
         <Analytics />
       </body>

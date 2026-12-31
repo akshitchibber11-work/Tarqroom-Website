@@ -217,7 +217,61 @@ export async function sendTarqroomOrderEmail(
 }
 
 /**
- * End-to-end helper: logs order securely via Supabase RPC, then triggers EmailJS.
+ * Triggers EmailJS customer confirmation ONLY after admin approves payment
+ * and provides a dispatch date. Sends a clean HTML table of ordered items,
+ * costs, total, and dispatch date.
+ */
+export async function sendOrderApprovedEmail(params: {
+  order_code: string;
+  customer_name: string;
+  customer_email: string;
+  address: string;
+  total_amount: number;
+  dispatch_date: string;
+  items: FinalizedOrderItem[];
+}): Promise<{ sent: boolean; mode: "live" | "preview" }> {
+  const templateParams = {
+    order_code: params.order_code,
+    customer_name: params.customer_name,
+    to_email: params.customer_email,
+    customer_email: params.customer_email,
+    address: params.address,
+    dispatch_date: params.dispatch_date,
+    total_amount: `₹${params.total_amount}`,
+    item_count: String(params.items.reduce((sum, i) => sum + i.quantity, 0)),
+    items_html: buildOrderItemsHtml(params.items),
+    items_text: buildOrderItemsText(params.items),
+  };
+
+  if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
+    if (typeof window !== "undefined") {
+      console.info("[TARQROOM EmailJS Approved Preview]", templateParams);
+    }
+    return { sent: true, mode: "preview" };
+  }
+
+  const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      service_id: EMAILJS_SERVICE_ID,
+      template_id: EMAILJS_TEMPLATE_ID,
+      user_id: EMAILJS_PUBLIC_KEY,
+      template_params: templateParams,
+    }),
+  });
+
+  if (!res.ok) {
+    throw new Error(`EmailJS failed (${res.status}).`);
+  }
+
+  return { sent: true, mode: "live" };
+}
+
+/**
+ * End-to-end checkout request: logs order securely via Supabase RPC ONLY.
+ * NO email is sent here — emails are sent strictly when admin approves the
+ * order request and enters a dispatch date (zero spam).
  */
 export async function submitOrderAndNotify(
   input: PlaceOrderInput,
@@ -226,23 +280,14 @@ export async function submitOrderAndNotify(
   order: FinalizedOrder;
   clipboardText: string;
   igDmUrl: string;
-  emailMode: "live" | "preview";
+  emailMode: "pending_admin";
 }> {
   const order = await createTarqroomOrder(input, accessToken);
-
-  let emailMode: "live" | "preview" = "preview";
-  try {
-    const emailRes = await sendTarqroomOrderEmail(order);
-    emailMode = emailRes.mode;
-  } catch (err) {
-    // Do not fail the already-saved DB order if EmailJS momentarily errors
-    console.error("[TARQROOM EmailJS Error]", err);
-  }
 
   return {
     order,
     clipboardText: buildOrderClipboardText(order.order_code),
     igDmUrl: IG_DM_URL,
-    emailMode,
+    emailMode: "pending_admin",
   };
 }
