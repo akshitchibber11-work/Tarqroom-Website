@@ -49,9 +49,10 @@ export function ArchiveArtwork({
           loading="lazy"
           decoding="async"
           onError={(e) => {
-            // If optimizer route fails locally/offline, try raw URL once before fallback art
-            if (e.currentTarget.src !== imageUrl && displaySrc !== imageUrl) {
-              e.currentTarget.src = imageUrl;
+            const img = e.currentTarget;
+            if (!img.dataset.retried && displaySrc !== imageUrl) {
+              img.dataset.retried = "1";
+              img.src = imageUrl;
             } else {
               setImgFailed(true);
             }

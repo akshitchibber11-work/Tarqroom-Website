@@ -75,7 +75,17 @@ export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
   const { products, addToCart } = useStore();
 
-  const product = products.find((p) => p.slug === params.slug);
+  const decodedSlug = React.useMemo(() => {
+    try {
+      return decodeURIComponent(params.slug ?? "").trim().toLowerCase();
+    } catch {
+      return (params.slug ?? "").trim().toLowerCase();
+    }
+  }, [params.slug]);
+
+  const product = products.find(
+    (p) => p.slug.trim().toLowerCase() === decodedSlug
+  );
   const [formatId, setFormatId] = React.useState<RawProductCategory>("poster_a4");
   const [giftNote, setGiftNote] = React.useState("");
   const [lightboxOpen, setLightboxOpen] = React.useState(false);

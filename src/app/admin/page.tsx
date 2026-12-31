@@ -480,13 +480,10 @@ export default function AdminPage() {
 
     setUploading(true);
     try {
-      const cleanSlug = (
-        slug.trim() ||
-        title
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-|-$/g, "")
-      ).toLowerCase();
+      const cleanSlug = (slug.trim() || title)
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "");
 
       const ext = file.name.split(".").pop()?.toLowerCase() || "jpg";
       const storagePath = `${category}/${cleanSlug}-${Date.now()}.${ext}`;
