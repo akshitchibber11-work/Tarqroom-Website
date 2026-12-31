@@ -3,7 +3,18 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingBag, User, Menu, X, Instagram } from "lucide-react";
+import {
+  ShoppingBag,
+  User,
+  MoreVertical,
+  X,
+  Instagram,
+  Package,
+  Trophy,
+  Layers,
+  Upload,
+  ShieldCheck,
+} from "lucide-react";
 import { useStore } from "./StoreProvider";
 import { ProfileCardPopover } from "./ProfileCardPopover";
 
@@ -142,39 +153,103 @@ export function Navbar() {
           <button
             onClick={() => setMobileOpen((v) => !v)}
             className="md:hidden p-2 border border-wire text-bone hover:border-stamp hover:text-stamp transition-colors"
-            aria-label="Toggle Menu"
+            aria-label="Open navigation menu"
+            title="Menu"
           >
-            {mobileOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+            {mobileOpen ? (
+              <X className="w-4 h-4" />
+            ) : (
+              <MoreVertical className="w-4 h-4" />
+            )}
           </button>
         </div>
       </div>
 
-      {/* Mobile menu */}
+      {/* Mobile 3-dots slide-in side drawer */}
       {mobileOpen && (
-        <div className="md:hidden border-t border-wire bg-ink px-4 py-4 flex flex-col gap-3">
-          {navLinks.map((link) => (
-            <Link
-              key={link.href}
-              href={link.href}
-              onClick={() => setMobileOpen(false)}
-              className="font-mono text-sm tracking-[0.16em] text-bone hover:text-stamp py-1.5 border-b border-wire/60 transition-colors"
-            >
-              {link.label}
-            </Link>
-          ))}
-          <button
-            onClick={() => {
-              setMobileOpen(false);
-              if (user) {
-                setProfileCardOpen(true);
-              } else {
-                setAuthOpen(true);
-              }
-            }}
-            className="text-left font-mono text-sm tracking-[0.16em] text-stamp py-1.5"
-          >
-            {user ? `PROFILE (${user.email})` : "SIGN IN WITH GOOGLE"}
-          </button>
+        <div className="md:hidden fixed inset-0 z-[95] flex justify-end">
+          <div
+            className="flex-1 bg-black/75 backdrop-blur-[2px] backdrop-in"
+            onClick={() => setMobileOpen(false)}
+          />
+          <aside className="w-[78vw] max-w-xs bg-ink border-l border-wire h-full flex flex-col shadow-2xl drawer-in">
+            <div className="px-5 py-4 border-b border-wire flex items-center justify-between">
+              <div className="flex items-center gap-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/tarqroom-logo.png"
+                  alt="TARQROOM"
+                  className="w-8 h-8 rounded-full object-contain"
+                />
+                <span className="font-display text-2xl tracking-wide text-bone leading-none">
+                  TARQROOM
+                </span>
+              </div>
+              <button
+                onClick={() => setMobileOpen(false)}
+                className="p-1.5 border border-wire text-bone hover:border-stamp hover:text-stamp"
+                aria-label="Close navigation menu"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto px-5 py-4 space-y-1">
+              {[
+                { href: "/shop", label: "ARCHIVE", icon: Layers },
+                { href: "/studio", label: "BUILD ROLL", icon: Upload },
+                { href: "/orders", label: "MY ORDERS", icon: Package },
+                { href: "/leaderboard", label: "LEADERBOARD", icon: Trophy },
+                ...(isAdmin
+                  ? [{ href: "/admin", label: "ADMIN CONSOLE", icon: ShieldCheck }]
+                  : []),
+              ].map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3 py-3 border-b border-wire/60 font-mono text-xs font-medium tracking-[0.16em] uppercase transition-colors ${
+                      active
+                        ? "text-stamp bg-stamp/10 border-stamp/40"
+                        : "text-bone hover:text-stamp"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4 text-stamp shrink-0" />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+
+            <div className="p-5 border-t border-wire space-y-2.5 bg-surface">
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  setAuthOpen(true);
+                }}
+                className="w-full py-2.5 border border-wire bg-ink text-bone font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2 hover:border-stamp hover:text-stamp"
+              >
+                <User className="w-3.5 h-3.5" />
+                {user
+                  ? isAdmin
+                    ? "ADMIN PROFILE"
+                    : (profile?.username ?? user.name).slice(0, 14)
+                  : "SIGN IN WITH GOOGLE"}
+              </button>
+
+              <a
+                href="https://instagram.com/tarqroom"
+                target="_blank"
+                rel="noreferrer"
+                className="w-full py-2.5 bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2"
+              >
+                <Instagram className="w-4 h-4" /> @TARQROOM
+              </a>
+            </div>
+          </aside>
         </div>
       )}
     </header>
