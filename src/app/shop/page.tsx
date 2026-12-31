@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search } from "lucide-react";
+import { Search, Folder } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { ProductCard } from "@/components/ProductCard";
 import type { ProductCategory } from "@/lib/types";
@@ -16,27 +16,32 @@ const TABS: { id: "all" | ProductCategory; label: string }[] = [
 ];
 
 function ShopContent() {
-  const { products } = useStore();
+  const { products, folders } = useStore();
   const searchParams = useSearchParams();
   const initialCat = (searchParams.get("cat") as "all" | ProductCategory) || "all";
+  const initialFolder = searchParams.get("folder") || "all";
 
   const [category, setCategory] = React.useState<"all" | ProductCategory>(initialCat);
+  const [folderId, setFolderId] = React.useState<string>(initialFolder);
   const [query, setQuery] = React.useState("");
 
   React.useEffect(() => {
     const paramCat = searchParams.get("cat") as "all" | ProductCategory | null;
     if (paramCat) setCategory(paramCat);
+    const paramFolder = searchParams.get("folder");
+    if (paramFolder) setFolderId(paramFolder);
   }, [searchParams]);
 
   const filtered = products.filter((p) => {
     const matchCat = category === "all" || p.category === category;
+    const matchFolder = folderId === "all" || p.folderId === folderId;
     const q = query.trim().toLowerCase();
     const matchQuery =
       !q ||
       p.title.toLowerCase().includes(q) ||
       p.code.toLowerCase().includes(q) ||
       p.subtitle.toLowerCase().includes(q);
-    return matchCat && matchQuery;
+    return matchCat && matchFolder && matchQuery;
   });
 
   return (
@@ -66,7 +71,7 @@ function ShopContent() {
       </div>
 
       {/* Category tabs */}
-      <div className="flex flex-wrap gap-2 py-6">
+      <div className="flex flex-wrap gap-2 pt-6 pb-3">
         {TABS.map((tab) => {
           const active = category === tab.id;
           return (
@@ -87,6 +92,38 @@ function ShopContent() {
           {filtered.length} RELEASE(S)
         </span>
       </div>
+
+      {/* Folder chips (dynamic from Supabase `public.categories`) */}
+      {folders.length > 0 && (
+        <div className="flex gap-2 overflow-x-auto pb-6 -mx-4 px-4 sm:mx-0 sm:px-0">
+          <button
+            onClick={() => setFolderId("all")}
+            className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
+              folderId === "all"
+                ? "border-bone bg-bone text-ink font-bold"
+                : "border-wire bg-ink text-muted hover:text-bone hover:border-bone"
+            }`}
+          >
+            <Folder className="w-3 h-3" /> ALL FOLDERS
+          </button>
+          {folders.map((f) => {
+            const active = folderId === f.id;
+            return (
+              <button
+                key={f.id}
+                onClick={() => setFolderId(f.id)}
+                className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
+                  active
+                    ? "border-stamp bg-stamp/15 text-stamp font-bold"
+                    : "border-wire bg-ink text-bone/80 hover:border-stamp hover:text-stamp"
+                }`}
+              >
+                <Folder className="w-3 h-3" /> {f.name}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {filtered.length === 0 ? (
         <div className="border border-wire bg-surface py-20 text-center space-y-3">

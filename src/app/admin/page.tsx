@@ -14,6 +14,8 @@ import {
   Sparkles,
   ExternalLink,
   Search,
+  Folder,
+  FolderPlus,
 } from "lucide-react";
 import {
   ADMIN_EMAILS,
@@ -22,7 +24,7 @@ import {
 } from "@/lib/supabaseClient";
 import { useStore } from "@/components/StoreProvider";
 
-type Tab = "orders" | "upload" | "catalog" | "codes";
+type Tab = "orders" | "upload" | "catalog" | "folders" | "codes";
 
 interface DbOrder {
   id: string;
@@ -52,6 +54,7 @@ interface DbProduct {
   slug: string;
   title: string;
   category: "polaroid" | "poster" | "blind_drop";
+  folder_id: string | null;
   image_url: string;
   description: string;
   price: number;
@@ -59,6 +62,13 @@ interface DbProduct {
   stock_qty: number | null;
   xp_reward: number;
   is_active: boolean;
+}
+
+interface DbFolder {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
 }
 
 interface DbClaimCode {
@@ -77,6 +87,7 @@ export default function AdminPage() {
     signInWithGoogle,
     signOut,
     refreshProducts,
+    refreshFolders,
     notify,
   } = useStore();
 
@@ -87,12 +98,14 @@ export default function AdminPage() {
 
   const [orders, setOrders] = React.useState<DbOrder[]>([]);
   const [products, setProducts] = React.useState<DbProduct[]>([]);
+  const [folders, setFolders] = React.useState<DbFolder[]>([]);
   const [codes, setCodes] = React.useState<DbClaimCode[]>([]);
 
   // Upload form state
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
   const [category, setCategory] = React.useState<"polaroid" | "poster" | "blind_drop">("polaroid");
+  const [selectedFolderId, setSelectedFolderId] = React.useState<string>("");
   const [price, setPrice] = React.useState(225);
   const [stockQty, setStockQty] = React.useState(30);
   const [xpReward, setXpReward] = React.useState(25);
@@ -101,6 +114,10 @@ export default function AdminPage() {
   const [file, setFile] = React.useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
   const [uploading, setUploading] = React.useState(false);
+
+  // New folder form state
+  const [newFolderName, setNewFolderName] = React.useState("");
+  const [newFolderDesc, setNewFolderDesc] = React.useState("");
 
   // Claim code form state
   const [newCode, setNewCode] = React.useState("");
@@ -112,7 +129,7 @@ export default function AdminPage() {
     if (!sb || !isAdmin) return;
     setLoading(true);
 
-    const [ordersRes, productsRes, codesRes] = await Promise.all([
+    const [ordersRes, productsRes, foldersRes, codesRes] = await Promise.all([
       sb
         .from("orders")
         .select(
@@ -121,8 +138,12 @@ export default function AdminPage() {
         .order("created_at", { ascending: false }),
       sb
         .from("products")
-        .select("id, slug, title, category, image_url, description, price, offer_tag, stock_qty, xp_reward, is_active")
+        .select("id, slug, title, category, folder_id, image_url, description, price, offer_tag, stock_qty, xp_reward, is_active")
         .order("created_at", { ascending: false }),
+      sb
+        .from("categories")
+        .select("id, name, slug, description")
+        .order("name", { ascending: true }),
       sb
         .from("claim_codes")
         .select("code, xp_reward, perk_text, is_claimed, claimed_at")
@@ -131,6 +152,7 @@ export default function AdminPage() {
 
     if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
     if (productsRes.data) setProducts(productsRes.data as DbProduct[]);
+    if (foldersRes.data) setFolders(foldersRes.data as DbFolder[]);
     if (codesRes.data) setCodes(codesRes.data as DbClaimCode[]);
 
     setLoading(false);
@@ -266,6 +288,7 @@ export default function AdminPage() {
         slug: cleanSlug,
         title: title.trim().toUpperCase(),
         category,
+        folder_id: selectedFolderId || null,
         image_url: pub.publicUrl,
         description: description.trim(),
         price: Number(price),
@@ -280,6 +303,7 @@ export default function AdminPage() {
       notify(`PUBLISHED: ${title.toUpperCase()}`, "stamp");
       setTitle("");
       setSlug("");
+      setSelectedFolderId("");
       setDescription("");
       setOfferTag("");
       setFile(null);
@@ -342,6 +366,68 @@ export default function AdminPage() {
     setProducts((prev) => prev.filter((row) => row.id !== p.id));
     await refreshProducts();
     notify("PRODUCT DELETED");
+  };
+
+  const assignFolder = async (p: DbProduct, nextFolderId: string) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const value = nextFolderId || null;
+    const { error } = await sb
+      .from("products")
+      .update({ folder_id: value })
+      .eq("id", p.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setProducts((prev) =>
+      prev.map((row) => (row.id === p.id ? { ...row, folder_id: value } : row))
+    );
+    await refreshProducts();
+    notify("MOVED TO FOLDER", "stamp");
+  };
+
+  const createFolder = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    const cleanName = newFolderName.trim();
+    if (!sb || !cleanName) return;
+    const cleanSlug = cleanName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const { error } = await sb.from("categories").insert({
+      name: cleanName,
+      slug: cleanSlug,
+      description: newFolderDesc.trim(),
+    });
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setNewFolderName("");
+    setNewFolderDesc("");
+    await loadAll();
+    await refreshFolders();
+    notify(`FOLDER CREATED: ${cleanName.toUpperCase()}`, "stamp");
+  };
+
+  const deleteFolder = async (f: DbFolder) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    if (!window.confirm(`Delete folder "${f.name}"? Designs inside stay safe.`)) return;
+    const { error } = await sb.from("categories").delete().eq("id", f.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setFolders((prev) => prev.filter((row) => row.id !== f.id));
+    setProducts((prev) =>
+      prev.map((p) => (p.folder_id === f.id ? { ...p, folder_id: null } : p))
+    );
+    await refreshFolders();
+    await refreshProducts();
+    notify("FOLDER DELETED");
   };
 
   const createClaimCode = async (e: React.FormEvent) => {
@@ -438,6 +524,7 @@ export default function AdminPage() {
           { id: "orders" as Tab, label: `ORDERS (${orders.length})`, icon: Package },
           { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
           { id: "catalog" as Tab, label: `CATALOG (${products.length})`, icon: Layers },
+          { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
           { id: "codes" as Tab, label: `CLAIM CODES (${codes.length})`, icon: QrCode },
         ].map((t) => {
           const Icon = t.icon;
@@ -863,16 +950,35 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div>
-              <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
-                OFFER / BADGE TAG (OPTIONAL)
-              </label>
-              <input
-                value={offerTag}
-                onChange={(e) => setOfferTag(e.target.value)}
-                placeholder="ISSUE 05 · SEALED · LIMITED"
-                className="w-full bg-ink border border-wire px-3.5 py-2.5 font-mono text-xs text-bone"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
+                  OFFER / BADGE TAG (OPTIONAL)
+                </label>
+                <input
+                  value={offerTag}
+                  onChange={(e) => setOfferTag(e.target.value)}
+                  placeholder="ISSUE 05 · SEALED · LIMITED"
+                  className="w-full bg-ink border border-wire px-3.5 py-2.5 font-mono text-xs text-bone"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
+                  FOLDER / CATEGORY (E.G. MUSIC)
+                </label>
+                <select
+                  value={selectedFolderId}
+                  onChange={(e) => setSelectedFolderId(e.target.value)}
+                  className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone"
+                >
+                  <option value="">No Folder (Unfiled)</option>
+                  {folders.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      📁 {f.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
             <div>
@@ -931,32 +1037,44 @@ export default function AdminPage() {
                     </button>
                   </div>
                   <div className="flex items-center justify-between gap-2">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        onClick={() => adjustStock(p, -1)}
-                        className="px-2 py-0.5 border border-wire"
-                      >
-                        −
-                      </button>
-                      <span className="w-6 text-center text-bone">
-                        {p.stock_qty ?? "∞"}
-                      </span>
-                      <button
-                        onClick={() => adjustStock(p, 1)}
-                        className="px-2 py-0.5 border border-wire"
-                      >
-                        +
-                      </button>
-                    </div>
+                    <select
+                      value={p.folder_id ?? ""}
+                      onChange={(e) => assignFolder(p, e.target.value)}
+                      className="flex-1 min-w-0 bg-ink border border-wire px-2 py-1 text-[10px] text-bone"
+                    >
+                      <option value="">No Folder</option>
+                      {folders.map((f) => (
+                        <option key={f.id} value={f.id}>
+                          {f.name}
+                        </option>
+                      ))}
+                    </select>
                     <button
                       onClick={() => toggleActive(p)}
                       className={
                         p.is_active
-                          ? "stamp-solid"
-                          : "stamp-badge border-muted text-muted"
+                          ? "stamp-solid shrink-0"
+                          : "stamp-badge border-muted text-muted shrink-0"
                       }
                     >
                       {p.is_active ? "LIVE" : "HIDDEN"}
+                    </button>
+                  </div>
+                  <div className="inline-flex items-center gap-1.5">
+                    <button
+                      onClick={() => adjustStock(p, -1)}
+                      className="px-2 py-0.5 border border-wire"
+                    >
+                      −
+                    </button>
+                    <span className="w-6 text-center text-bone">
+                      {p.stock_qty ?? "∞"}
+                    </span>
+                    <button
+                      onClick={() => adjustStock(p, 1)}
+                      className="px-2 py-0.5 border border-wire"
+                    >
+                      +
                     </button>
                   </div>
                 </div>
@@ -972,6 +1090,7 @@ export default function AdminPage() {
                   <th className="px-4 py-3">PREVIEW</th>
                   <th className="px-4 py-3">TITLE</th>
                   <th className="px-4 py-3">CATEGORY</th>
+                  <th className="px-4 py-3">FOLDER</th>
                   <th className="px-4 py-3">PRICE</th>
                   <th className="px-4 py-3">XP</th>
                   <th className="px-4 py-3">STOCK</th>
@@ -995,6 +1114,20 @@ export default function AdminPage() {
                       <div className="text-[9px] text-muted">{p.slug}</div>
                     </td>
                     <td className="px-4 py-2.5 uppercase text-muted">{p.category}</td>
+                    <td className="px-4 py-2.5">
+                      <select
+                        value={p.folder_id ?? ""}
+                        onChange={(e) => assignFolder(p, e.target.value)}
+                        className="bg-ink border border-wire px-2 py-1 text-[10px] text-bone max-w-[140px]"
+                      >
+                        <option value="">Unfiled</option>
+                        {folders.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                    </td>
                     <td className="px-4 py-2.5 text-bone">₹{p.price}</td>
                     <td className="px-4 py-2.5 text-stamp">+{p.xp_reward}</td>
                     <td className="px-4 py-2.5 space-x-1.5 whitespace-nowrap">
@@ -1041,6 +1174,100 @@ export default function AdminPage() {
             </table>
           </div>
         </>
+      )}
+
+      {/* FOLDERS TAB (CATEGORY FOLDERS LIKE MUSIC, CINEMA, CARS...) */}
+      {tab === "folders" && (
+        <div className="space-y-5">
+          <form
+            onSubmit={createFolder}
+            className="border border-wire bg-surface p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+          >
+            <div className="sm:col-span-4">
+              <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                NEW FOLDER NAME
+              </label>
+              <input
+                required
+                value={newFolderName}
+                onChange={(e) => setNewFolderName(e.target.value)}
+                placeholder="e.g. Music, Anime, Cars"
+                className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+              />
+            </div>
+            <div className="sm:col-span-6">
+              <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                SHORT DESCRIPTION (OPTIONAL)
+              </label>
+              <input
+                value={newFolderDesc}
+                onChange={(e) => setNewFolderDesc(e.target.value)}
+                placeholder="What kind of designs belong in this folder?"
+                className="w-full bg-ink border border-wire px-3 py-2 text-xs text-bone"
+              />
+            </div>
+            <button
+              type="submit"
+              className="sm:col-span-2 bg-stamp text-bone py-2.5 sm:py-2 font-mono text-[10px] font-bold tracking-[0.14em] uppercase hover:bg-stampDark inline-flex items-center justify-center gap-1.5"
+            >
+              <FolderPlus className="w-3.5 h-3.5" /> CREATE
+            </button>
+          </form>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {folders.map((f) => {
+              const count = products.filter((p) => p.folder_id === f.id).length;
+              return (
+                <div
+                  key={f.id}
+                  className="border border-wire bg-surface p-5 flex flex-col justify-between gap-4 hover:border-bone transition-colors"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Folder className="w-5 h-5 text-stamp shrink-0" />
+                      <div className="min-w-0">
+                        <div className="font-display text-2xl tracking-wide text-bone leading-none truncate">
+                          {f.name}
+                        </div>
+                        <div className="font-mono text-[9px] text-muted mt-1">
+                          /{f.slug}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      onClick={() => deleteFolder(f)}
+                      className="text-muted hover:text-stamp p-1"
+                      aria-label={`Delete folder ${f.name}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  {f.description && (
+                    <p className="text-xs text-muted leading-relaxed">
+                      {f.description}
+                    </p>
+                  )}
+
+                  <div className="pt-3 border-t border-wire flex items-center justify-between font-mono text-[10px]">
+                    <span className="text-bone font-bold">
+                      {count} DESIGN{count === 1 ? "" : "S"}
+                    </span>
+                    <button
+                      onClick={() => {
+                        setSelectedFolderId(f.id);
+                        setTab("upload");
+                      }}
+                      className="text-stamp hover:underline uppercase"
+                    >
+                      + ADD DESIGN
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {/* CLAIM CODES TAB */}

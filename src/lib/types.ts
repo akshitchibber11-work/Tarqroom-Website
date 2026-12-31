@@ -28,6 +28,14 @@ export interface ProductVariant {
   unitNote: string;
 }
 
+export interface CategoryFolder {
+  id: string;
+  name: string;
+  slug: string;
+  description: string;
+  created_at?: string;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -36,6 +44,7 @@ export interface Product {
   subtitle: string;
   description: string;
   category: ProductCategory;
+  folderId?: string | null;
   art: ArtVariant;
   accentHex: string;
   imageUrl?: string; // Used when admin uploads a custom image

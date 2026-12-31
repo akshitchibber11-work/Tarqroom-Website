@@ -8,7 +8,14 @@
  * See `SUPABASE_SCHEMA.sql` in the project root for the exact table + bucket setup.
  */
 
-import type { ArtVariant, Product, ProductCategory, ProductVariant, UserSession } from "./types";
+import type {
+  ArtVariant,
+  CategoryFolder,
+  Product,
+  ProductCategory,
+  ProductVariant,
+  UserSession,
+} from "./types";
 
 export const SUPABASE_URL = (process.env.NEXT_PUBLIC_SUPABASE_URL ?? "").replace(/\/+$/, "");
 export const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? "";
@@ -25,6 +32,7 @@ interface SupabaseProductRow {
   subtitle?: string | null;
   description?: string | null;
   category: string;
+  folder_id?: string | null;
   art?: ArtVariant | null;
   accent_hex?: string | null;
   image_path?: string | null;
@@ -101,6 +109,7 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
         subtitle: row.subtitle ?? (cat === "posters" ? "Archival Matte Poster" : "Curated Polaroid Release"),
         description: row.description ?? "",
         category: cat,
+        folderId: row.folder_id ?? null,
         art: row.art ?? (cat === "posters" ? "red-darkroom" : cat === "blind-drops" ? "blind-envelope" : "after-hours"),
         accentHex: row.accent_hex ?? "#D92B2B",
         imageUrl: resolveSupabaseDesignUrl(row.image_url ?? row.image_path),
@@ -123,6 +132,27 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
     });
   } catch {
     return null;
+  }
+}
+
+export async function fetchCategoriesFromSupabase(): Promise<CategoryFolder[]> {
+  if (!isSupabaseConfigured) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/categories?select=id,name,slug,description,created_at&order=name.asc`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? (rows as CategoryFolder[]) : [];
+  } catch {
+    return [];
   }
 }
 

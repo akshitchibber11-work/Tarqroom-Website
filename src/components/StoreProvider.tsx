@@ -2,11 +2,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { INITIAL_ORDERS, INITIAL_PRODUCTS } from "@/lib/catalog";
-import { fetchProductsFromSupabase } from "@/lib/supabase";
+import { fetchCategoriesFromSupabase, fetchProductsFromSupabase } from "@/lib/supabase";
 import { getSupabaseClient, isAdminEmail } from "@/lib/supabaseClient";
 import { playPaperSlide, playShutterClick, playStampThud } from "@/lib/sound";
 import type {
   CartItem,
+  CategoryFolder,
   OrderRecord,
   OrderStatus,
   Product,
@@ -22,6 +23,7 @@ interface ToastMessage {
 
 interface StoreContextValue {
   products: Product[];
+  folders: CategoryFolder[];
   cart: CartItem[];
   orders: OrderRecord[];
   user: UserSession | null;
@@ -40,6 +42,7 @@ interface StoreContextValue {
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   refreshProducts: () => Promise<void>;
+  refreshFolders: () => Promise<void>;
   addToCart: (item: CartItem) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -65,6 +68,7 @@ const STORAGE_KEYS = {
 
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
+  const [folders, setFolders] = useState<CategoryFolder[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
   const [user, setUserState] = useState<UserSession | null>(null);
@@ -122,6 +126,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const refreshFolders = async () => {
+    const remoteFolders = await fetchCategoriesFromSupabase();
+    setFolders(remoteFolders);
+  };
+
   const loadProfileForUser = async (userId: string) => {
     const sb = getSupabaseClient();
     if (!sb) return;
@@ -142,6 +151,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let active = true;
     refreshProducts();
+    refreshFolders();
 
     const sb = getSupabaseClient();
     if (!sb) {
@@ -342,6 +352,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     <StoreContext.Provider
       value={{
         products,
+        folders,
         cart,
         orders,
         user,
@@ -360,6 +371,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         signOut,
         refreshProfile,
         refreshProducts,
+        refreshFolders,
         addToCart,
         updateQty,
         removeFromCart,
