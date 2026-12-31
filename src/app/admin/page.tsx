@@ -98,6 +98,7 @@ export default function AdminPage() {
     user,
     isAdmin,
     authLoading,
+    accessToken,
     signInWithGoogle,
     signOut,
     refreshProducts,
@@ -293,24 +294,27 @@ export default function AdminPage() {
           ? Number((data as { xp_awarded: number }).xp_awarded)
           : 0;
 
-      // Send customer confirmation EmailJS ONLY after admin approves!
-      const emailRes = await sendOrderApprovedEmail({
-        order_code: approvingOrder.order_code,
-        customer_name: approvingOrder.customer_name,
-        customer_email: approvingOrder.customer_email,
-        address: approvingOrder.address,
-        total_amount: approvingOrder.total_amount,
-        dispatch_date: dispatchDate.trim(),
-        items: (approvingOrder.order_items ?? []).map((it) => ({
-          product_id: it.id,
-          title: it.title_snapshot,
-          variant: it.variant,
-          image_url: it.image_url_snapshot,
-          quantity: it.quantity,
-          unit_price: it.unit_price_snapshot,
-          line_total: it.unit_price_snapshot * it.quantity,
-        })),
-      });
+      // Send customer confirmation via server-side Resend API ONLY after admin approves!
+      const emailRes = await sendOrderApprovedEmail(
+        {
+          order_code: approvingOrder.order_code,
+          customer_name: approvingOrder.customer_name,
+          customer_email: approvingOrder.customer_email,
+          address: approvingOrder.address,
+          total_amount: approvingOrder.total_amount,
+          dispatch_date: dispatchDate.trim(),
+          items: (approvingOrder.order_items ?? []).map((it) => ({
+            product_id: it.id,
+            title: it.title_snapshot,
+            variant: it.variant,
+            image_url: it.image_url_snapshot,
+            quantity: it.quantity,
+            unit_price: it.unit_price_snapshot,
+            line_total: it.unit_price_snapshot * it.quantity,
+          })),
+        },
+        accessToken ?? undefined
+      );
 
       setOrders((prev) =>
         prev.map((row) =>

@@ -221,58 +221,58 @@ export async function sendTarqroomOrderEmail(
  * and provides a dispatch date. Sends a clean HTML table of ordered items,
  * costs, total, and dispatch date.
  */
-export async function sendOrderApprovedEmail(params: {
-  order_code: string;
-  customer_name: string;
-  customer_email: string;
-  address: string;
-  total_amount: number;
-  dispatch_date: string;
-  items: FinalizedOrderItem[];
-}): Promise<{ sent: boolean; mode: "live" | "preview" | "error"; error?: string }> {
-  const templateParams = {
-    order_code: params.order_code,
-    customer_name: params.customer_name,
-    to_email: params.customer_email,
-    customer_email: params.customer_email,
-    email: params.customer_email,
-    address: params.address,
-    dispatch_date: params.dispatch_date,
-    total_amount: `₹${params.total_amount}`,
-    item_count: String(params.items.reduce((sum, i) => sum + i.quantity, 0)),
-    items_html: buildOrderItemsHtml(params.items),
-    items_text: buildOrderItemsText(params.items),
-  };
-
-  if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
-    return {
-      sent: false,
-      mode: "preview",
-      error: "EmailJS env vars missing on this build (add them in Vercel + Redeploy).",
-    };
-  }
-
-  const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      service_id: EMAILJS_SERVICE_ID,
-      template_id: EMAILJS_TEMPLATE_ID,
-      user_id: EMAILJS_PUBLIC_KEY,
-      template_params: templateParams,
-    }),
-  });
-
-  if (!res.ok) {
-    const bodyText = await res.text().catch(() => "");
+/**
+ * Sends the customer order confirmation email via our secure server-side
+ * `/api/send-order-email` route (powered by Resend — zero Gmail OAuth issues).
+ * Only called after a verified founder admin approves payment & picks a dispatch date.
+ */
+export async function sendOrderApprovedEmail(
+  params: {
+    order_code: string;
+    customer_name: string;
+    customer_email: string;
+    address: string;
+    total_amount: number;
+    dispatch_date: string;
+    items: FinalizedOrderItem[];
+  },
+  accessToken?: string
+): Promise<{ sent: boolean; mode: "live" | "preview" | "error"; error?: string }> {
+  if (!accessToken) {
     return {
       sent: false,
       mode: "error",
-      error: `EmailJS ${res.status}: ${bodyText || "Failed to send"}`,
+      error: "Admin session token missing — sign in again.",
     };
   }
 
-  return { sent: true, mode: "live" };
+  try {
+    const res = await fetch("/api/send-order-email", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify(params),
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      return {
+        sent: false,
+        mode: "error",
+        error: data?.error || `Email API ${res.status}`,
+      };
+    }
+
+    return { sent: true, mode: "live" };
+  } catch (err) {
+    return {
+      sent: false,
+      mode: "error",
+      error: err instanceof Error ? err.message : "Network error sending email",
+    };
+  }
 }
 
 /**
