@@ -403,7 +403,20 @@ export default function AdminPage() {
       for (let i = 0; i < items.length; i++) {
         const it = items[i];
         try {
-          const res = await fetch(it.image_url_snapshot);
+          let downloadUrl = it.image_url_snapshot;
+          // If this is a private customer upload from /studio, mint a 2-min admin signed URL
+          const privateMatch = it.variant.match(/PRIVATE:([^\s·]+)/);
+          if (privateMatch?.[1]) {
+            const sb = getSupabaseClient();
+            if (sb) {
+              const { data: signed } = await sb.storage
+                .from("custom-orders")
+                .createSignedUrl(privateMatch[1], 120);
+              if (signed?.signedUrl) downloadUrl = signed.signedUrl;
+            }
+          }
+
+          const res = await fetch(downloadUrl);
           if (!res.ok) {
             missingNotes.push(
               `  [MISSING ${res.status}] ${it.title_snapshot} — upload real image via /admin`

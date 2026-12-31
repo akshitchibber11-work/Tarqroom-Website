@@ -96,7 +96,8 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
     const rows: SupabaseProductRow[] = await res.json();
     if (!Array.isArray(rows) || rows.length === 0) return null;
 
-    return rows.map((row) => {
+    const visibleRows = rows.filter((row) => row.slug !== "custom-polaroid-frame");
+    return visibleRows.map((row) => {
       const cat = mapCategory(row.category);
       const stockNum =
         typeof row.stock_qty === "number"

@@ -6,12 +6,14 @@ import { SAMPLE_CUSTOM_FRAMES } from "@/lib/catalog";
 import type { ArtVariant } from "@/lib/types";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
 import { useStore } from "@/components/StoreProvider";
+import { getSupabaseClient } from "@/lib/supabaseClient";
 
 type RollStyle = "instant_film_polaroid" | "polaroid";
 
 interface StudioFrame {
   id: string;
   src: string;
+  file?: File;
   name: string; // Saved ONLY for order / ZIP metadata — never printed on Polaroid
   isSample?: boolean;
   fitMode: "cover" | "contain";
@@ -35,7 +37,7 @@ const PRICE_PER_FRAME = 25;
 const ROLL_SIZE = 9;
 
 export default function StudioPage() {
-  const { addToCart, notify } = useStore();
+  const { addToCart, notify, user, setAuthOpen } = useStore();
   const [rollStyle, setRollStyle] = React.useState<RollStyle>("instant_film_polaroid");
   const [frames, setFrames] = React.useState<StudioFrame[]>([]);
   const [addedIds, setAddedIds] = React.useState<Record<string, boolean>>({});
@@ -62,10 +64,36 @@ export default function StudioPage() {
     });
 
   const handleAddSingleFrame = async (frame: StudioFrame, index: number) => {
-    const label = (frame.name.trim() || `frame-${index + 1}`).toUpperCase();
+    if (!user) {
+      notify("SIGN IN WITH GOOGLE TO ORDER", "stamp");
+      setAuthOpen(true);
+      return;
+    }
+
+    const safeLabel = (frame.name.trim() || `frame-${index + 1}`)
+      .replace(/[^a-z0-9-_ ]+/gi, "")
+      .trim();
+    const label = safeLabel.toUpperCase();
     const persistentImg = frame.isSample
       ? undefined
       : await toPersistentThumb(frame.src);
+
+    // Upload full-res original privately into `custom-orders/<uid>/...` (admin & owner ONLY!)
+    let privatePath: string | null = null;
+    if (frame.file && user.id) {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const ext = frame.file.name.split(".").pop()?.toLowerCase() || "jpg";
+        const fileKey = safeLabel.toLowerCase().replace(/\s+/g, "-").slice(0, 24) || `frame-${index + 1}`;
+        const storagePath = `${user.id}/${fileKey}-${Date.now()}.${ext}`;
+        const { error } = await sb.storage
+          .from("custom-orders")
+          .upload(storagePath, frame.file, { upsert: true });
+        if (!error) {
+          privatePath = storagePath;
+        }
+      }
+    }
 
     addToCart({
       key: `custom-single-${frame.id}-${rollStyle}`,
@@ -82,7 +110,9 @@ export default function StudioPage() {
       art: frame.isSample ? (frame.src as ArtVariant) : "after-hours",
       imageUrl: persistentImg,
       accentHex: "#D92B2B",
-      customMeta: `ZIP LABEL: ${frame.name.trim() || `frame-${index + 1}`}`,
+      customMeta: privatePath
+        ? `PRIVATE:${privatePath}`
+        : `ZIP LABEL: ${safeLabel}`,
     });
     setAddedIds((prev) => ({ ...prev, [frame.id]: true }));
   };
@@ -97,6 +127,7 @@ export default function StudioPage() {
       incoming.push({
         id,
         src: objUrl,
+        file,
         name: file.name.replace(/\.[^/.]+$/, "").slice(0, 26) || `frame-${idx + 1}`,
         fitMode: "cover",
         zoom: 1,
