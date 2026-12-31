@@ -55,11 +55,19 @@ interface DbOrder {
   }[];
 }
 
+type ProductCat =
+  | "polaroid"
+  | "poster_a4"
+  | "poster_a3"
+  | "poster_a5"
+  | "poster"
+  | "blind_drop";
+
 interface DbProduct {
   id: string;
   slug: string;
   title: string;
-  category: "polaroid" | "poster" | "blind_drop";
+  category: ProductCat;
   folder_id: string | null;
   image_url: string;
   description: string;
@@ -110,7 +118,7 @@ export default function AdminPage() {
   // Upload form state
   const [title, setTitle] = React.useState("");
   const [slug, setSlug] = React.useState("");
-  const [category, setCategory] = React.useState<"polaroid" | "poster" | "blind_drop">("polaroid");
+  const [category, setCategory] = React.useState<ProductCat>("polaroid");
   const [selectedFolderId, setSelectedFolderId] = React.useState<string>("");
   const [price, setPrice] = React.useState(225);
   const [stockQty, setStockQty] = React.useState(30);
@@ -133,6 +141,8 @@ export default function AdminPage() {
     return d.toISOString().slice(0, 10);
   });
   const [confirmBusy, setConfirmBusy] = React.useState(false);
+  const [deletingOrder, setDeletingOrder] = React.useState<DbOrder | null>(null);
+  const [deleteBusy, setDeleteBusy] = React.useState(false);
   const [zippingId, setZippingId] = React.useState<string | null>(null);
 
   // Claim code form state
@@ -284,29 +294,23 @@ export default function AdminPage() {
           : 0;
 
       // Send customer confirmation EmailJS ONLY after admin approves!
-      let emailMode: "live" | "preview" = "preview";
-      try {
-        const emailRes = await sendOrderApprovedEmail({
-          order_code: approvingOrder.order_code,
-          customer_name: approvingOrder.customer_name,
-          customer_email: approvingOrder.customer_email,
-          address: approvingOrder.address,
-          total_amount: approvingOrder.total_amount,
-          dispatch_date: dispatchDate.trim(),
-          items: (approvingOrder.order_items ?? []).map((it) => ({
-            product_id: it.id,
-            title: it.title_snapshot,
-            variant: it.variant,
-            image_url: it.image_url_snapshot,
-            quantity: it.quantity,
-            unit_price: it.unit_price_snapshot,
-            line_total: it.unit_price_snapshot * it.quantity,
-          })),
-        });
-        emailMode = emailRes.mode;
-      } catch (emailErr) {
-        console.error("[TARQROOM EmailJS Error]", emailErr);
-      }
+      const emailRes = await sendOrderApprovedEmail({
+        order_code: approvingOrder.order_code,
+        customer_name: approvingOrder.customer_name,
+        customer_email: approvingOrder.customer_email,
+        address: approvingOrder.address,
+        total_amount: approvingOrder.total_amount,
+        dispatch_date: dispatchDate.trim(),
+        items: (approvingOrder.order_items ?? []).map((it) => ({
+          product_id: it.id,
+          title: it.title_snapshot,
+          variant: it.variant,
+          image_url: it.image_url_snapshot,
+          quantity: it.quantity,
+          unit_price: it.unit_price_snapshot,
+          line_total: it.unit_price_snapshot * it.quantity,
+        })),
+      });
 
       setOrders((prev) =>
         prev.map((row) =>
@@ -321,10 +325,17 @@ export default function AdminPage() {
         )
       );
       setApprovingOrder(null);
-      notify(
-        `APPROVED ${approvingOrder.order_code} · +${xpAwarded} XP · EMAIL ${emailMode.toUpperCase()}`,
-        "stamp"
-      );
+      if (emailRes.sent) {
+        notify(
+          `APPROVED ${approvingOrder.order_code} · +${xpAwarded} XP · EMAIL SENT`,
+          "stamp"
+        );
+      } else {
+        notify(
+          `APPROVED (+${xpAwarded} XP) BUT EMAIL FAILED: ${emailRes.error ?? "Check EmailJS config"}`,
+          "stamp"
+        );
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Approval failed.";
       notify(msg, "stamp");
@@ -333,10 +344,55 @@ export default function AdminPage() {
     }
   };
 
+  const confirmDeleteOrder = async () => {
+    if (!deletingOrder) return;
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    setDeleteBusy(true);
+    const { error } = await sb
+      .from("orders")
+      .delete()
+      .eq("id", deletingOrder.id);
+    setDeleteBusy(false);
+    if (error) {
+      notify(`DELETE FAILED: ${error.message}`, "stamp");
+      return;
+    }
+    setOrders((prev) => prev.filter((o) => o.id !== deletingOrder.id));
+    notify(`DELETED ORDER ${deletingOrder.order_code}`, "stamp");
+    setDeletingOrder(null);
+  };
+
   const downloadOrderZip = async (order: DbOrder) => {
     setZippingId(order.id);
     try {
       const zip = new JSZip();
+      const items = order.order_items ?? [];
+      let includedCount = 0;
+      const missingNotes: string[] = [];
+
+      for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        try {
+          const res = await fetch(it.image_url_snapshot);
+          if (!res.ok) {
+            missingNotes.push(
+              `  [MISSING ${res.status}] ${it.title_snapshot} — upload real image via /admin`
+            );
+            continue;
+          }
+          const blob = await res.blob();
+          const ext = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
+          const safeTitle = it.title_snapshot.replace(/[^a-z0-9]+/gi, "_").slice(0, 28);
+          zip.file(`${String(i + 1).padStart(2, "0")}_${safeTitle}_x${it.quantity}.${ext}`, blob);
+          includedCount++;
+        } catch {
+          missingNotes.push(
+            `  [UNREACHABLE] ${it.title_snapshot} — ${it.image_url_snapshot}`
+          );
+        }
+      }
+
       const summaryLines = [
         `TARQROOM ORDER: ${order.order_code}`,
         `Customer: ${order.customer_name}`,
@@ -347,29 +403,16 @@ export default function AdminPage() {
         `Payment: ${order.payment_status}`,
         `Dispatch Date: ${order.dispatch_date || "TBD"}`,
         `Total: ₹${order.total_amount}`,
+        `Images Bundled: ${includedCount} / ${items.length}`,
         ``,
         `ITEMS:`,
-        ...(order.order_items ?? []).map(
+        ...items.map(
           (it, idx) =>
             `${idx + 1}. ${it.title_snapshot} (${it.variant}) × ${it.quantity} — ₹${it.unit_price_snapshot * it.quantity}\n   URL: ${it.image_url_snapshot}`
         ),
+        ...(missingNotes.length > 0 ? ["", "NOTES:", ...missingNotes] : []),
       ];
       zip.file("ORDER_SUMMARY.txt", summaryLines.join("\n"));
-
-      const items = order.order_items ?? [];
-      for (let i = 0; i < items.length; i++) {
-        const it = items[i];
-        try {
-          const res = await fetch(it.image_url_snapshot);
-          if (!res.ok) continue;
-          const blob = await res.blob();
-          const ext = blob.type.includes("png") ? "png" : blob.type.includes("webp") ? "webp" : "jpg";
-          const safeTitle = it.title_snapshot.replace(/[^a-z0-9]+/gi, "_").slice(0, 28);
-          zip.file(`${String(i + 1).padStart(2, "0")}_${safeTitle}_x${it.quantity}.${ext}`, blob);
-        } catch {
-          // Image URL unavailable — still included inside ORDER_SUMMARY.txt
-        }
-      }
 
       const content = await zip.generateAsync({ type: "blob" });
       const url = URL.createObjectURL(content);
@@ -380,7 +423,12 @@ export default function AdminPage() {
       a.click();
       a.remove();
       URL.revokeObjectURL(url);
-      notify(`DOWNLOADED TRQ-${order.order_code}-ORDER.zip`, "stamp");
+      notify(
+        includedCount === items.length
+          ? `ZIP READY (${includedCount}/${items.length} IMAGES)`
+          : `ZIP READY (${includedCount}/${items.length} IMAGES — UPLOAD REAL ART IN /ADMIN)`,
+        "stamp"
+      );
     } catch {
       notify("ZIP EXPORT FAILED", "stamp");
     } finally {
@@ -836,6 +884,15 @@ export default function AdminPage() {
                         >
                           <Copy className="w-3 h-3" /> COPY
                         </button>
+                        {o.payment_status !== "paid" && (
+                          <button
+                            onClick={() => setDeletingOrder(o)}
+                            className="px-3 py-2 border border-stamp/60 text-stamp text-[10px] uppercase inline-flex items-center justify-center hover:bg-stamp hover:text-bone"
+                            aria-label={`Delete unpaid order ${o.order_code}`}
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                   </div>
                 ))}
@@ -971,6 +1028,15 @@ export default function AdminPage() {
                           >
                             <Copy className="w-3 h-3" />
                           </button>
+                          {o.payment_status !== "paid" && (
+                            <button
+                              onClick={() => setDeletingOrder(o)}
+                              className="p-1.5 border border-stamp/60 text-stamp hover:bg-stamp hover:text-bone"
+                              title="Delete unpaid order"
+                            >
+                              <Trash2 className="w-3 h-3" />
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}
@@ -1060,14 +1126,14 @@ export default function AdminPage() {
                 </label>
                 <select
                   value={category}
-                  onChange={(e) =>
-                    setCategory(e.target.value as "polaroid" | "poster" | "blind_drop")
-                  }
+                  onChange={(e) => setCategory(e.target.value as ProductCat)}
                   className="w-full bg-ink border border-wire px-2.5 py-2.5 font-mono text-[11px] text-bone"
                 >
-                  <option value="polaroid">polaroid</option>
-                  <option value="poster">poster</option>
-                  <option value="blind_drop">blind_drop</option>
+                  <option value="polaroid">Polaroids</option>
+                  <option value="poster_a4">Poster A4</option>
+                  <option value="poster_a3">Poster A3</option>
+                  <option value="poster_a5">Poster A5</option>
+                  <option value="blind_drop">Blind Drop</option>
                 </select>
               </div>
               <div>
@@ -1596,6 +1662,45 @@ export default function AdminPage() {
               </button>
             </div>
           </form>
+        </div>
+      )}
+      {/* Confirm Order Deletion Modal */}
+      {deletingOrder && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm backdrop-in"
+            onClick={() => !deleteBusy && setDeletingOrder(null)}
+          />
+          <div className="relative w-full max-w-sm bg-ink border border-stamp p-6 space-y-5 shadow-2xl modal-in">
+            <div className="space-y-2">
+              <span className="stamp-solid">UNPAID ORDER</span>
+              <h2 className="font-display text-3xl tracking-wide uppercase">
+                Do you confirm order deletion?
+              </h2>
+              <p className="font-mono text-[11px] text-muted">
+                {deletingOrder.order_code} · {deletingOrder.customer_name} · ₹
+                {deletingOrder.total_amount}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={() => setDeletingOrder(null)}
+                className="py-2.5 border border-wire text-bone font-mono text-[11px] uppercase hover:border-bone disabled:opacity-50"
+              >
+                NO
+              </button>
+              <button
+                type="button"
+                disabled={deleteBusy}
+                onClick={confirmDeleteOrder}
+                className="py-2.5 bg-stamp text-bone font-mono text-[11px] font-bold uppercase hover:bg-stampDark disabled:opacity-50"
+              >
+                {deleteBusy ? "DELETING..." : "YES, DELETE"}
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>

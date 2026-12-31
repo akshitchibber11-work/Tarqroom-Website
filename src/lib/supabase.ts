@@ -48,7 +48,9 @@ interface SupabaseProductRow {
 }
 
 function mapCategory(raw: string): ProductCategory {
-  if (raw === "poster" || raw === "posters") return "posters";
+  if (raw === "poster" || raw === "posters" || raw === "poster_a4" || raw === "poster_a3" || raw === "poster_a5") {
+    return "posters";
+  }
   if (raw === "blind_drop" || raw === "blind-drops") return "blind-drops";
   if (raw === "letter-gifting") return "letter-gifting";
   return "polaroid-issues";

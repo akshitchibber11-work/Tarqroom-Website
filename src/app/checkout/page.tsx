@@ -50,6 +50,8 @@ export default function CheckoutPage() {
   }, [user, name, email]);
 
   const belowMin = subtotal < MIN_ORDER_AMOUNT;
+  const deliveryFee = zone === "UPES, Bidholi" ? 0 : 40;
+  const grandTotal = subtotal + deliveryFee;
 
   const handleProceed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -134,7 +136,7 @@ export default function CheckoutPage() {
             {confirmed.order.order_code}
           </div>
           <div className="font-mono text-xs text-stamp font-bold">
-            SERVER TOTAL: ₹{confirmed.order.total_amount}
+            Your Total is ₹{confirmed.order.total_amount}
           </div>
         </div>
 
@@ -351,15 +353,23 @@ export default function CheckoutPage() {
 
               <div className="space-y-2 font-mono text-[11px]">
                 <div className="flex justify-between text-muted">
-                  <span>ESTIMATED SUBTOTAL</span>
+                  <span>SUBTOTAL</span>
                   <span className="text-bone">₹{subtotal}</span>
                 </div>
-                <div className="text-[10px] text-muted leading-relaxed pt-1 border-t border-wire">
-                  Final price is calculated and verified server-side by our
-                  backend when you generate your code.{" "}
-                  <strong className="text-bone">
-                    Payment is done strictly through Instagram DM (@tarqroom).
-                  </strong>
+                <div className="flex justify-between text-muted">
+                  <span>
+                    DELIVERY {zone === "UPES, Bidholi" ? "(BIDHOLI)" : "(OUTSIDE BIDHOLI)"}
+                  </span>
+                  <span className={deliveryFee === 0 ? "text-emerald-400" : "text-bone"}>
+                    {deliveryFee === 0 ? "FREE" : `₹${deliveryFee}`}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm font-bold pt-2 border-t border-wire text-bone">
+                  <span>YOUR TOTAL</span>
+                  <span className="text-stamp">₹{grandTotal}</span>
+                </div>
+                <div className="text-[11px] text-bone/85 pt-2">
+                  Proceed to payment via Insta DM.
                 </div>
               </div>
 

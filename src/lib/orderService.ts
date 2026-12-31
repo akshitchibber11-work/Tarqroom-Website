@@ -229,12 +229,13 @@ export async function sendOrderApprovedEmail(params: {
   total_amount: number;
   dispatch_date: string;
   items: FinalizedOrderItem[];
-}): Promise<{ sent: boolean; mode: "live" | "preview" }> {
+}): Promise<{ sent: boolean; mode: "live" | "preview" | "error"; error?: string }> {
   const templateParams = {
     order_code: params.order_code,
     customer_name: params.customer_name,
     to_email: params.customer_email,
     customer_email: params.customer_email,
+    email: params.customer_email,
     address: params.address,
     dispatch_date: params.dispatch_date,
     total_amount: `₹${params.total_amount}`,
@@ -244,10 +245,11 @@ export async function sendOrderApprovedEmail(params: {
   };
 
   if (!EMAILJS_SERVICE_ID || !EMAILJS_TEMPLATE_ID || !EMAILJS_PUBLIC_KEY) {
-    if (typeof window !== "undefined") {
-      console.info("[TARQROOM EmailJS Approved Preview]", templateParams);
-    }
-    return { sent: true, mode: "preview" };
+    return {
+      sent: false,
+      mode: "preview",
+      error: "EmailJS env vars missing on this build (add them in Vercel + Redeploy).",
+    };
   }
 
   const res = await fetch("https://api.emailjs.com/api/v1.0/email/send", {
@@ -262,7 +264,12 @@ export async function sendOrderApprovedEmail(params: {
   });
 
   if (!res.ok) {
-    throw new Error(`EmailJS failed (${res.status}).`);
+    const bodyText = await res.text().catch(() => "");
+    return {
+      sent: false,
+      mode: "error",
+      error: `EmailJS ${res.status}: ${bodyText || "Failed to send"}`,
+    };
   }
 
   return { sent: true, mode: "live" };
