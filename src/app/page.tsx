@@ -58,13 +58,40 @@ const POLAROID_USES = [
 ];
 
 export default function HomePage() {
-  const { products, addToCart } = useStore();
+  const { products, addToCart, user, setAuthOpen } = useStore();
 
   const polaroidFeatured = products
     .filter((p) => p.category !== "posters" && p.featured)
     .slice(0, 6);
   const posters = products.filter((p) => p.category === "posters").slice(0, 4);
   const blindDrop = products.find((p) => p.category === "blind-drops");
+
+  // Rotate 3 random products from the live database every 30 seconds
+  const pickThree = React.useCallback((list: typeof products) => {
+    if (list.length <= 3) return list;
+    const shuffled = [...list].sort(() => Math.random() - 0.5);
+    return shuffled.slice(0, 3);
+  }, []);
+
+  const [heroTriplet, setHeroTriplet] = React.useState(() => products.slice(0, 3));
+  const [tripletFade, setTripletFade] = React.useState(false);
+
+  React.useEffect(() => {
+    if (products.length === 0) return;
+    setHeroTriplet(pickThree(products));
+    const interval = window.setInterval(() => {
+      setTripletFade(true);
+      window.setTimeout(() => {
+        setHeroTriplet(pickThree(products));
+        setTripletFade(false);
+      }, 280);
+    }, 30000);
+    return () => window.clearInterval(interval);
+  }, [products, pickThree]);
+
+  const card1 = heroTriplet[0] ?? products[0];
+  const card2 = heroTriplet[1] ?? products[1] ?? products[0];
+  const card3 = heroTriplet[2] ?? products[2] ?? products[0];
 
   return (
     <div className="bg-ink text-bone">
@@ -146,55 +173,86 @@ export default function HomePage() {
           </div>
 
           {/* Right Polaroid stack visual + rotating circular seal */}
-          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[310px] sm:min-h-[450px] overflow-hidden sm:overflow-visible px-2 sm:px-0">
-            {/* Rotating TARQROOM seal stamp */}
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src="/tarqroom-logo.png"
-              alt="TARQROOM Official Seal"
-              className="absolute top-0 right-1 sm:-top-2 sm:right-4 w-16 h-16 sm:w-24 sm:h-24 rounded-full object-contain z-40 animate-spin-slow drop-shadow-[0_10px_24px_rgba(0,0,0,0.75)]"
-            />
+          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[330px] sm:min-h-[460px] overflow-visible px-2 sm:px-0 mt-6 lg:mt-0">
+            {/* Clickable rotating TARQROOM seal pushed up-right — opens Profile Card */}
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="absolute -top-8 right-0 sm:-top-12 sm:-right-8 lg:-top-14 lg:-right-12 w-16 h-16 sm:w-24 sm:h-24 rounded-full z-40 group cursor-pointer focus:outline-none"
+              title={user ? "Open your profile card" : "Sign in to view your profile"}
+              aria-label="Open TARQROOM profile"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/tarqroom-logo.png"
+                alt="TARQROOM Official Seal"
+                className="w-full h-full rounded-full object-contain animate-spin-slow drop-shadow-[0_12px_28px_rgba(0,0,0,0.8)] transition-transform duration-300 group-hover:scale-110"
+              />
+            </button>
 
-            <div className="absolute left-0 sm:left-2 top-8 w-32 sm:w-52 polaroid-frame animate-float-a z-10 hover:z-40 hover:scale-[1.04]">
-              <div className="aspect-square">
-                <ArchiveArtwork
-                  variant={polaroidFeatured[2]?.art ?? "monochrome-roof"}
-                  code={polaroidFeatured[2]?.code ?? "TRQ-003"}
-                  imageUrl={polaroidFeatured[2]?.imageUrl}
-                />
-              </div>
-              <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/70 flex justify-between">
-                <span>CONCRETE</span>
-                <span>03/09</span>
-              </div>
-            </div>
+            <div
+              className={`relative w-full h-full flex items-center justify-center transition-opacity duration-300 ${
+                tripletFade ? "opacity-30" : "opacity-100"
+              }`}
+            >
+              {card1 && (
+                <Link
+                  href={`/product/${card1.slug}`}
+                  className="absolute left-0 sm:left-2 top-8 w-32 sm:w-52 polaroid-frame animate-float-a z-10 hover:z-40 hover:scale-[1.04]"
+                >
+                  <div className="aspect-square">
+                    <ArchiveArtwork
+                      variant={card1.art}
+                      code={card1.code}
+                      imageUrl={card1.imageUrl}
+                    />
+                  </div>
+                  <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/80 flex justify-between gap-1 uppercase">
+                    <span className="truncate font-bold">{card1.title}</span>
+                    <span className="shrink-0">₹{card1.variants[0]?.price ?? 225}</span>
+                  </div>
+                </Link>
+              )}
 
-            <div className="relative w-44 sm:w-64 polaroid-frame animate-float-b z-20 hover:z-40 hover:scale-[1.05]">
-              <div className="aspect-[4/4.3]">
-                <ArchiveArtwork
-                  variant={polaroidFeatured[0]?.art ?? "after-hours"}
-                  code={polaroidFeatured[0]?.code ?? "TRQ-001"}
-                  imageUrl={polaroidFeatured[0]?.imageUrl}
-                />
-              </div>
-              <div className="pt-2.5 flex items-center justify-between font-mono text-[9px] sm:text-[10px] text-ink font-bold">
-                <span>AFTER HOURS</span>
-                <span className="text-stamp">₹25 / FR</span>
-              </div>
-            </div>
+              {card2 && (
+                <Link
+                  href={`/product/${card2.slug}`}
+                  className="relative w-44 sm:w-64 polaroid-frame animate-float-b z-20 hover:z-40 hover:scale-[1.05]"
+                >
+                  <div className="aspect-[4/4.3]">
+                    <ArchiveArtwork
+                      variant={card2.art}
+                      code={card2.code}
+                      imageUrl={card2.imageUrl}
+                    />
+                  </div>
+                  <div className="pt-2.5 flex items-center justify-between gap-2 font-mono text-[9px] sm:text-[10px] text-ink font-bold uppercase">
+                    <span className="truncate">{card2.title}</span>
+                    <span className="text-stamp shrink-0">
+                      ₹{card2.variants[0]?.price ?? 225}
+                    </span>
+                  </div>
+                </Link>
+              )}
 
-            <div className="absolute right-0 sm:right-2 bottom-2 w-32 sm:w-48 polaroid-frame animate-float-c z-30 hover:z-40 hover:scale-[1.04]">
-              <div className="aspect-square">
-                <ArchiveArtwork
-                  variant={polaroidFeatured[3]?.art ?? "letter-seal"}
-                  code={polaroidFeatured[3]?.code ?? "TRQ-LTR"}
-                  imageUrl={polaroidFeatured[3]?.imageUrl}
-                />
-              </div>
-              <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/70 flex justify-between">
-                <span>LETTER ED.</span>
-                <span>SEALED</span>
-              </div>
+              {card3 && (
+                <Link
+                  href={`/product/${card3.slug}`}
+                  className="absolute right-0 sm:right-2 bottom-2 w-32 sm:w-48 polaroid-frame animate-float-c z-30 hover:z-40 hover:scale-[1.04]"
+                >
+                  <div className="aspect-square">
+                    <ArchiveArtwork
+                      variant={card3.art}
+                      code={card3.code}
+                      imageUrl={card3.imageUrl}
+                    />
+                  </div>
+                  <div className="pt-2 font-mono text-[8px] sm:text-[9px] text-ink/80 flex justify-between gap-1 uppercase">
+                    <span className="truncate font-bold">{card3.title}</span>
+                    <span className="shrink-0">₹{card3.variants[0]?.price ?? 225}</span>
+                  </div>
+                </Link>
+              )}
             </div>
           </div>
         </div>

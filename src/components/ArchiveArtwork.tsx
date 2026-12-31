@@ -1,3 +1,5 @@
+"use client";
+
 import React from "react";
 import type { ArtVariant } from "@/lib/types";
 
@@ -10,8 +12,9 @@ interface ArchiveArtworkProps {
 
 /**
  * Self-contained archival 35mm / brutalist artwork generator.
- * Guarantees crisp darkroom visuals with zero broken external image links.
- * Replace with real uploaded product photography via Supabase Storage or /admin.
+ * Renders real uploaded Supabase images whenever `imageUrl` loads cleanly,
+ * and falls back gracefully to darkroom artwork on missing/404 images so
+ * broken image icons never appear.
  */
 export function ArchiveArtwork({
   variant,
@@ -19,13 +22,20 @@ export function ArchiveArtwork({
   imageUrl,
   className = "",
 }: ArchiveArtworkProps) {
-  if (imageUrl) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [imageUrl]);
+
+  if (imageUrl && !imgFailed) {
     return (
       <div className={`relative w-full h-full overflow-hidden bg-concrete ${className}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src={imageUrl}
           alt={code}
+          onError={() => setImgFailed(true)}
           className="w-full h-full object-cover contrast-[1.06] saturate-[0.92]"
         />
         <span className="absolute bottom-2 right-2 font-mono text-[9px] tracking-[0.16em] text-bone/75 bg-ink/60 px-1.5 py-0.5">
@@ -108,7 +118,13 @@ export function ArchiveArtwork({
 
       {variant === "blind-envelope" && (
         <div className="relative w-full h-full bg-[#151311] flex items-center justify-center">
-          <div className="absolute inset-0 opacity-15" style={{ backgroundImage: "repeating-linear-gradient(-45deg,#f2ede4 0,#f2ede4 1px,transparent 1px,transparent 12px)" }} />
+          <div
+            className="absolute inset-0 opacity-15"
+            style={{
+              backgroundImage:
+                "repeating-linear-gradient(-45deg,#f2ede4 0,#f2ede4 1px,transparent 1px,transparent 12px)",
+            }}
+          />
           <div className="relative w-[78%] h-[68%] kraft-surface shadow-2xl border border-[#0a0a0a] flex flex-col items-center justify-center p-3">
             <div className="absolute top-2 left-2 font-mono text-[7px] tracking-[0.18em] text-[#14100b]/70">
               DO NOT PEEK
@@ -205,7 +221,8 @@ export function ArchiveArtwork({
           <div className="absolute bottom-0 left-[30%] w-[2px] h-[42%] bg-gradient-to-t from-[#ff7a59] to-transparent rotate-[20deg] origin-bottom" />
           <div className="absolute bottom-0 right-[24%] w-[4px] h-[42%] bg-gradient-to-t from-[#d92b2b] to-transparent -rotate-[22deg] origin-bottom" />
           <div className="absolute top-4 left-4 font-display text-xl tracking-wide text-[#f2ede4] leading-none">
-            HIGHWAY<br />
+            HIGHWAY
+            <br />
             <span className="text-[#d92b2b]">04</span>
           </div>
         </div>
@@ -224,7 +241,8 @@ export function ArchiveArtwork({
             CH 09 / NO SIGNAL
           </div>
           <div className="relative font-display text-3xl leading-[0.88] text-[#f2ede4] tracking-tight">
-            RAW<br />
+            RAW
+            <br />
             <span className="text-[#d92b2b]">NOISE</span>
           </div>
           <div className="relative h-2 w-full grid grid-cols-5">
