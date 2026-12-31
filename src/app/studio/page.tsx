@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Upload, Trash2, Sparkles, ShoppingBag, Crop } from "lucide-react";
+import { Upload, Trash2, Sparkles, ShoppingBag, Crop, Plus, Check } from "lucide-react";
 import { SAMPLE_CUSTOM_FRAMES } from "@/lib/catalog";
 import type { ArtVariant } from "@/lib/types";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
@@ -37,7 +37,54 @@ export default function StudioPage() {
   const { addToCart, notify } = useStore();
   const [rollStyle, setRollStyle] = React.useState<RollStyle>("instant_film_polaroid");
   const [frames, setFrames] = React.useState<StudioFrame[]>([]);
+  const [addedIds, setAddedIds] = React.useState<Record<string, boolean>>({});
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  // Convert local blob URL to a lightweight persistent data URL so cart survives refresh
+  const toPersistentThumb = (url: string): Promise<string> =>
+    new Promise((resolve) => {
+      const img = new window.Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        const maxDim = 560;
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return resolve(url);
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.78));
+      };
+      img.onerror = () => resolve(url);
+      img.src = url;
+    });
+
+  const handleAddSingleFrame = async (frame: StudioFrame, index: number) => {
+    const label = (frame.name.trim() || `frame-${index + 1}`).toUpperCase();
+    const persistentImg = frame.isSample
+      ? undefined
+      : await toPersistentThumb(frame.src);
+
+    addToCart({
+      key: `custom-single-${frame.id}-${rollStyle}`,
+      productId: "custom-single",
+      slug: "issue-01-after-hours",
+      code: "TRQ-CUST",
+      title: label,
+      variantLabel:
+        rollStyle === "instant_film_polaroid"
+          ? "Instant Film Polaroid (2×3\")"
+          : "Normal Polaroid (2×3\")",
+      unitPrice: PRICE_PER_FRAME,
+      qty: 1,
+      art: frame.isSample ? (frame.src as ArtVariant) : "after-hours",
+      imageUrl: persistentImg,
+      accentHex: "#D92B2B",
+      customMeta: `ZIP LABEL: ${frame.name.trim() || `frame-${index + 1}`}`,
+    });
+    setAddedIds((prev) => ({ ...prev, [frame.id]: true }));
+  };
 
   const handleFiles = (files: FileList | null) => {
     if (!files) return;
@@ -437,6 +484,27 @@ export default function StudioPage() {
                   className="w-full bg-ink border border-wire px-2.5 py-1.5 font-mono text-[11px] text-bone focus:outline-none focus:border-bone"
                 />
               </div>
+
+              {/* Per-frame ADD button (persists across page refresh!) */}
+              <button
+                type="button"
+                onClick={() => handleAddSingleFrame(frame, index)}
+                className={`btn-fluid w-full py-2.5 font-mono text-[10px] font-bold tracking-[0.16em] uppercase inline-flex items-center justify-center gap-1.5 border transition-colors ${
+                  addedIds[frame.id]
+                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                    : "border-stamp bg-stamp text-bone hover:bg-stampDark"
+                }`}
+              >
+                {addedIds[frame.id] ? (
+                  <>
+                    <Check className="w-3.5 h-3.5" /> ADDED TO CART — ₹25
+                  </>
+                ) : (
+                  <>
+                    <Plus className="w-3.5 h-3.5" /> ADD — ₹25
+                  </>
+                )}
+              </button>
             </div>
           ))}
         </div>
