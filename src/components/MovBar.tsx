@@ -3,12 +3,12 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Lock } from "lucide-react";
+import { ArrowRight, Package } from "lucide-react";
 import { MIN_ORDER_AMOUNT } from "@/lib/catalog";
 import { useStore } from "./StoreProvider";
 
 /**
- * Sticky bottom XP-style MOQ / Minimum Order Value bar (₹249 without delivery).
+ * Sticky bottom "Building your Pack" progress bar (₹249 minimum order value).
  * Appears automatically whenever at least one item is in the cart.
  */
 export function MovBar() {
@@ -30,8 +30,8 @@ export function MovBar() {
           <div className="flex items-center justify-between gap-2 font-mono text-[10px] sm:text-[11px] tracking-[0.12em] uppercase">
             <span className={unlocked ? "text-emerald-400 font-bold" : "text-bone font-bold"}>
               {unlocked
-                ? "MOV UNLOCKED — READY TO ORDER"
-                : `ADD ₹${remaining} MORE TO UNLOCK CHECKOUT`}
+                ? "PACK READY — UNLOCK CHECKOUT"
+                : `BUILDING YOUR PACK · ADD ₹${remaining} MORE`}
             </span>
             <span className="text-muted shrink-0">
               ₹{subtotal} / ₹{MIN_ORDER_AMOUNT}
@@ -64,7 +64,7 @@ export function MovBar() {
             </>
           ) : (
             <>
-              <Lock className="w-3 h-3 text-stamp" /> MIN ₹{MIN_ORDER_AMOUNT}
+              <Package className="w-3.5 h-3.5 text-stamp" /> ADD TO PACK
             </>
           )}
         </Link>

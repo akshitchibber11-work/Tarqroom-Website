@@ -36,6 +36,32 @@ export interface CategoryFolder {
   created_at?: string;
 }
 
+export type RawProductCategory =
+  | "instant_film_polaroid"
+  | "polaroid"
+  | "poster"
+  | "poster_a5"
+  | "poster_a4"
+  | "poster_a3"
+  | "blind_drop";
+
+export interface SaleRule {
+  id: string;
+  title: string;
+  applies_to:
+    | "polaroids_only"
+    | "a4_only"
+    | "a3_only"
+    | "all_posters"
+    | "all_items";
+  discount_type: "percentage" | "freebie";
+  discount_percent: number | null;
+  freebie_text: string | null;
+  starts_at: string;
+  ends_at: string;
+  is_active: boolean;
+}
+
 export interface Product {
   id: string;
   slug: string;
@@ -44,6 +70,7 @@ export interface Product {
   subtitle: string;
   description: string;
   category: ProductCategory;
+  rawCategory?: RawProductCategory;
   folderId?: string | null;
   art: ArtVariant;
   accentHex: string;

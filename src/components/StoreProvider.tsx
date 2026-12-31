@@ -2,7 +2,12 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { INITIAL_ORDERS, INITIAL_PRODUCTS } from "@/lib/catalog";
-import { fetchCategoriesFromSupabase, fetchProductsFromSupabase } from "@/lib/supabase";
+import {
+  fetchActiveSales,
+  fetchCategoriesFromSupabase,
+  fetchProductsFromSupabase,
+  fetchSiteSettings,
+} from "@/lib/supabase";
 import { getSupabaseClient, isAdminEmail } from "@/lib/supabaseClient";
 import { playPaperSlide, playShutterClick, playStampThud } from "@/lib/sound";
 import type {
@@ -12,6 +17,7 @@ import type {
   OrderStatus,
   Product,
   ProfileRecord,
+  SaleRule,
   UserSession,
 } from "@/lib/types";
 
@@ -24,6 +30,8 @@ interface ToastMessage {
 interface StoreContextValue {
   products: Product[];
   folders: CategoryFolder[];
+  sales: SaleRule[];
+  snowfallEnabled: boolean;
   cart: CartItem[];
   orders: OrderRecord[];
   user: UserSession | null;
@@ -43,6 +51,8 @@ interface StoreContextValue {
   refreshProfile: () => Promise<void>;
   refreshProducts: () => Promise<void>;
   refreshFolders: () => Promise<void>;
+  refreshSiteSettings: () => Promise<void>;
+  refreshSales: () => Promise<void>;
   addToCart: (item: CartItem) => void;
   updateQty: (key: string, delta: number) => void;
   removeFromCart: (key: string) => void;
@@ -69,6 +79,8 @@ const STORAGE_KEYS = {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [folders, setFolders] = useState<CategoryFolder[]>([]);
+  const [sales, setSales] = useState<SaleRule[]>([]);
+  const [snowfallEnabled, setSnowfallEnabled] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
   const [user, setUserState] = useState<UserSession | null>(null);
@@ -131,6 +143,16 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setFolders(remoteFolders);
   };
 
+  const refreshSiteSettings = async () => {
+    const settings = await fetchSiteSettings();
+    setSnowfallEnabled(settings.snowfallEnabled);
+  };
+
+  const refreshSales = async () => {
+    const activeSales = await fetchActiveSales();
+    setSales(activeSales);
+  };
+
   const loadProfileForUser = async (userId: string) => {
     const sb = getSupabaseClient();
     if (!sb) return;
@@ -152,6 +174,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     refreshProducts();
     refreshFolders();
+    refreshSiteSettings();
+    refreshSales();
 
     const sb = getSupabaseClient();
     if (!sb) {
@@ -353,6 +377,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         products,
         folders,
+        sales,
+        snowfallEnabled,
         cart,
         orders,
         user,
@@ -372,6 +398,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         refreshProfile,
         refreshProducts,
         refreshFolders,
+        refreshSiteSettings,
+        refreshSales,
         addToCart,
         updateQty,
         removeFromCart,

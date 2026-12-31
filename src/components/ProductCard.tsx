@@ -3,15 +3,53 @@
 import React from "react";
 import Link from "next/link";
 import { Plus, RotateCw } from "lucide-react";
-import type { Product } from "@/lib/types";
+import type { Product, SaleRule } from "@/lib/types";
 import { ArchiveArtwork } from "./ArchiveArtwork";
 import { useStore } from "./StoreProvider";
 
+function findMatchingSale(product: Product, sales: SaleRule[]): SaleRule | null {
+  const raw = product.rawCategory ?? (product.category === "posters" ? "poster" : "polaroid");
+  for (const sale of sales) {
+    if (sale.applies_to === "all_items") return sale;
+    if (
+      sale.applies_to === "polaroids_only" &&
+      (raw === "polaroid" || raw === "instant_film_polaroid" || product.category === "polaroid-issues")
+    ) {
+      return sale;
+    }
+    if (sale.applies_to === "a4_only" && raw === "poster_a4") return sale;
+    if (sale.applies_to === "a3_only" && raw === "poster_a3") return sale;
+    if (
+      sale.applies_to === "all_posters" &&
+      (raw === "poster" || raw === "poster_a4" || raw === "poster_a3" || raw === "poster_a5" || product.category === "posters")
+    ) {
+      return sale;
+    }
+  }
+  return null;
+}
+
 export function ProductCard({ product }: { product: Product }) {
-  const { addToCart, playSound } = useStore();
+  const { addToCart, playSound, sales } = useStore();
   const [flipped, setFlipped] = React.useState(false);
+  const raw = product.rawCategory ?? (product.category === "posters" ? "poster" : "instant_film_polaroid");
+  const isInstantFilm = raw === "instant_film_polaroid" || product.category === "letter-gifting";
   const isPoster = product.category === "posters";
+  const isMiniA4Polaroid = raw === "polaroid" && !isInstantFilm && !isPoster;
   const defaultVariant = product.variants[0];
+
+  const matchedSale = findMatchingSale(product, sales);
+  const percentOff =
+    matchedSale?.discount_type === "percentage" && matchedSale.discount_percent
+      ? matchedSale.discount_percent
+      : null;
+  const salePrice = percentOff
+    ? Math.max(1, Math.round(defaultVariant.price * (1 - percentOff / 100)))
+    : defaultVariant.price;
+  const freebieLine =
+    matchedSale?.discount_type === "freebie" && matchedSale.freebie_text
+      ? matchedSale.freebie_text
+      : null;
 
   const handleQuickAdd = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -45,19 +83,26 @@ export function ProductCard({ product }: { product: Product }) {
     >
       {/* Visual container */}
       <div className="relative p-5 sm:p-6 bg-[#101010] border-b border-wire flex items-center justify-center aspect-[4/5] overflow-hidden">
-        {product.badge && (
-          <span
-            className={`absolute top-3 left-3 z-10 ${
-              product.badge === "SEALED" || product.badge === "ISSUE 01"
-                ? "stamp-solid"
-                : "stamp-badge bg-ink/80"
-            }`}
-          >
-            {product.badge}
+        {/* Yellow % discount ribbon */}
+        {percentOff ? (
+          <span className="absolute top-3 left-3 z-20 bg-[#FACC15] text-ink px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase shadow-md">
+            {percentOff}% OFF
           </span>
+        ) : (
+          product.badge && (
+            <span
+              className={`absolute top-3 left-3 z-10 ${
+                product.badge === "SEALED" || product.badge === "ISSUE 01"
+                  ? "stamp-solid"
+                  : "stamp-badge bg-ink/80"
+              }`}
+            >
+              {product.badge}
+            </span>
+          )
         )}
 
-        {!isPoster && (
+        {isInstantFilm && (
           <button
             onClick={handleFlip}
             className="btn-fluid absolute top-3 right-3 z-10 bg-ink/85 border border-wire text-bone/80 px-2 py-1 font-mono text-[9px] tracking-[0.14em] uppercase flex items-center gap-1 hover:border-bone hover:text-bone"
@@ -77,7 +122,17 @@ export function ProductCard({ product }: { product: Product }) {
         </button>
 
         {isPoster ? (
-          <div className="w-[82%] h-[88%] border border-wire shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]">
+          /* Zoomed-out clean poster frame (shows full design without heavy crop) */
+          <div className="w-[74%] aspect-[1/1.414] bg-ink border border-wire/80 p-1.5 shadow-2xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.04]">
+            <ArchiveArtwork
+              variant={product.art}
+              code={product.code}
+              imageUrl={product.imageUrl}
+            />
+          </div>
+        ) : isMiniA4Polaroid ? (
+          /* Regular Polaroid: sleek miniature A4 portrait (no thick white chin) */
+          <div className="w-[62%] aspect-[1/1.414] bg-ink border border-wire p-1 shadow-xl transition-transform duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:scale-[1.05]">
             <ArchiveArtwork
               variant={product.art}
               code={product.code}
@@ -85,9 +140,9 @@ export function ProductCard({ product }: { product: Product }) {
             />
           </div>
         ) : (
-          <div className="flip-stage w-[78%]">
+          /* Instant Film Polaroid: classic white border frame + 3D flip back */
+          <div className="flip-stage w-[76%]">
             <div className={`flip-inner ${flipped ? "is-flipped" : ""}`}>
-              {/* Front face */}
               <div className="flip-face polaroid-frame w-full group-hover:shadow-[0_26px_48px_rgba(0,0,0,0.65)]">
                 <div className="aspect-[4/4.3] w-full overflow-hidden">
                   <ArchiveArtwork
@@ -102,7 +157,6 @@ export function ProductCard({ product }: { product: Product }) {
                 </div>
               </div>
 
-              {/* Back face (stamped archive reverse) */}
               <div className="flip-face flip-back absolute inset-0 polaroid-frame bg-[#ebe4d7] flex flex-col justify-between p-4 text-ink">
                 <div className="flex justify-between items-center font-mono text-[8px] tracking-[0.18em] text-ink/60">
                   <span>REVERSE</span>
@@ -131,7 +185,7 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Info block */}
-      <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+      <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
         <div>
           <div className="font-mono text-[9px] tracking-[0.16em] text-muted uppercase">
             {product.editionLabel}
@@ -140,14 +194,30 @@ export function ProductCard({ product }: { product: Product }) {
             {product.title}
           </h3>
           <p className="text-xs text-muted mt-1">{product.subtitle}</p>
+          {freebieLine && (
+            <p className="font-mono text-[10px] text-stamp font-bold mt-1.5 leading-snug">
+              {freebieLine}
+            </p>
+          )}
         </div>
 
         <div className="flex items-center justify-between pt-2 border-t border-wire/70">
-          <div className="font-mono text-xs text-bone font-bold">
-            ₹{defaultVariant.price}
-            {isPoster && (
-              <span className="text-[10px] text-muted font-normal ml-1.5">
-                – ₹{product.variants[product.variants.length - 1].price}
+          <div className="font-mono text-xs font-bold flex items-center gap-2">
+            {percentOff ? (
+              <>
+                <span className="text-muted line-through font-normal">
+                  ₹{defaultVariant.price}
+                </span>
+                <span className="text-[#FACC15]">₹{salePrice}</span>
+              </>
+            ) : (
+              <span className="text-bone">
+                ₹{defaultVariant.price}
+                {isPoster && product.variants.length > 1 && (
+                  <span className="text-[10px] text-muted font-normal ml-1.5">
+                    – ₹{product.variants[product.variants.length - 1].price}
+                  </span>
+                )}
               </span>
             )}
           </div>

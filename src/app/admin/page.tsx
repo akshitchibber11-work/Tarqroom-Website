@@ -18,6 +18,9 @@ import {
   FolderPlus,
   Download,
   X,
+  Tag,
+  Snowflake,
+  Pencil,
 } from "lucide-react";
 import JSZip from "jszip";
 import {
@@ -26,8 +29,9 @@ import {
   SUPABASE_DESIGNS_BUCKET,
 } from "@/lib/supabaseClient";
 import { useStore } from "@/components/StoreProvider";
+import type { SaleRule } from "@/lib/types";
 
-type Tab = "orders" | "upload" | "catalog" | "folders" | "codes";
+type Tab = "orders" | "upload" | "catalog" | "folders" | "sales" | "appearance" | "codes";
 
 type FulfillmentStage =
   | "order_placed"
@@ -70,6 +74,7 @@ interface DbOrder {
 }
 
 type ProductCat =
+  | "instant_film_polaroid"
   | "polaroid"
   | "poster_a4"
   | "poster_a3"
@@ -117,6 +122,8 @@ export default function AdminPage() {
     signOut,
     refreshProducts,
     refreshFolders,
+    refreshSiteSettings,
+    refreshSales,
     notify,
   } = useStore();
 
@@ -128,7 +135,23 @@ export default function AdminPage() {
   const [orders, setOrders] = React.useState<DbOrder[]>([]);
   const [products, setProducts] = React.useState<DbProduct[]>([]);
   const [folders, setFolders] = React.useState<DbFolder[]>([]);
+  const [salesList, setSalesList] = React.useState<SaleRule[]>([]);
+  const [snowfallOn, setSnowfallOn] = React.useState(false);
   const [codes, setCodes] = React.useState<DbClaimCode[]>([]);
+
+  // Sale form state (create & edit)
+  const [editingSaleId, setEditingSaleId] = React.useState<string | null>(null);
+  const [saleTitle, setSaleTitle] = React.useState("");
+  const [saleAppliesTo, setSaleAppliesTo] = React.useState<SaleRule["applies_to"]>("all_items");
+  const [saleType, setSaleType] = React.useState<SaleRule["discount_type"]>("percentage");
+  const [salePercent, setSalePercent] = React.useState(15);
+  const [saleFreebie, setSaleFreebie] = React.useState("");
+  const [saleStart, setSaleStart] = React.useState(() => new Date().toISOString().slice(0, 16));
+  const [saleEnd, setSaleEnd] = React.useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 3);
+    return d.toISOString().slice(0, 16);
+  });
 
   // Upload form state
   const [title, setTitle] = React.useState("");
@@ -170,7 +193,7 @@ export default function AdminPage() {
     if (!sb || !isAdmin) return;
     setLoading(true);
 
-    const [ordersRes, productsRes, foldersRes, codesRes] = await Promise.all([
+    const [ordersRes, productsRes, foldersRes, salesRes, settingsRes, codesRes] = await Promise.all([
       sb
         .from("orders")
         .select(
@@ -186,6 +209,15 @@ export default function AdminPage() {
         .select("id, name, slug, description")
         .order("name", { ascending: true }),
       sb
+        .from("sales")
+        .select("*")
+        .order("created_at", { ascending: false }),
+      sb
+        .from("site_settings")
+        .select("key, value")
+        .eq("key", "snowfall")
+        .maybeSingle(),
+      sb
         .from("claim_codes")
         .select("code, xp_reward, perk_text, is_claimed, claimed_at")
         .order("code", { ascending: true }),
@@ -194,6 +226,10 @@ export default function AdminPage() {
     if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
     if (productsRes.data) setProducts(productsRes.data as DbProduct[]);
     if (foldersRes.data) setFolders(foldersRes.data as DbFolder[]);
+    if (salesRes.data) setSalesList(salesRes.data as SaleRule[]);
+    if (settingsRes.data?.value) {
+      setSnowfallOn(Boolean((settingsRes.data.value as { enabled?: boolean }).enabled));
+    }
     if (codesRes.data) setCodes(codesRes.data as DbClaimCode[]);
 
     setLoading(false);
@@ -611,6 +647,100 @@ export default function AdminPage() {
     notify("FOLDER DELETED");
   };
 
+  const toggleSnowfall = async () => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const next = !snowfallOn;
+    const { error } = await sb
+      .from("site_settings")
+      .upsert({ key: "snowfall", value: { enabled: next }, updated_at: new Date().toISOString() });
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setSnowfallOn(next);
+    await refreshSiteSettings();
+    notify(next ? "SNOWFALL ENABLED LIVE" : "SNOWFALL DISABLED", "stamp");
+  };
+
+  const resetSaleForm = () => {
+    setEditingSaleId(null);
+    setSaleTitle("");
+    setSaleAppliesTo("all_items");
+    setSaleType("percentage");
+    setSalePercent(15);
+    setSaleFreebie("");
+  };
+
+  const startEditSale = (s: SaleRule) => {
+    setEditingSaleId(s.id);
+    setSaleTitle(s.title);
+    setSaleAppliesTo(s.applies_to);
+    setSaleType(s.discount_type);
+    setSalePercent(s.discount_percent ?? 15);
+    setSaleFreebie(s.freebie_text ?? "");
+    setSaleStart(new Date(s.starts_at).toISOString().slice(0, 16));
+    setSaleEnd(new Date(s.ends_at).toISOString().slice(0, 16));
+  };
+
+  const saveSale = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const sb = getSupabaseClient();
+    if (!sb || !saleTitle.trim()) return;
+    const payload = {
+      title: saleTitle.trim().toUpperCase(),
+      applies_to: saleAppliesTo,
+      discount_type: saleType,
+      discount_percent: saleType === "percentage" ? Number(salePercent) : null,
+      freebie_text: saleType === "freebie" ? saleFreebie.trim() : null,
+      starts_at: new Date(saleStart).toISOString(),
+      ends_at: new Date(saleEnd).toISOString(),
+      is_active: true,
+    };
+
+    const { error } = editingSaleId
+      ? await sb.from("sales").update(payload).eq("id", editingSaleId)
+      : await sb.from("sales").insert(payload);
+
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    notify(editingSaleId ? "SALE UPDATED" : "SALE CREATED", "stamp");
+    resetSaleForm();
+    await loadAll();
+    await refreshSales();
+  };
+
+  const toggleSaleActive = async (s: SaleRule) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const { error } = await sb
+      .from("sales")
+      .update({ is_active: !s.is_active })
+      .eq("id", s.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    await loadAll();
+    await refreshSales();
+  };
+
+  const deleteSale = async (s: SaleRule) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    if (!window.confirm(`Delete sale "${s.title}"?`)) return;
+    const { error } = await sb.from("sales").delete().eq("id", s.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    await loadAll();
+    await refreshSales();
+    notify("SALE DELETED");
+  };
+
   const createClaimCode = async (e: React.FormEvent) => {
     e.preventDefault();
     const sb = getSupabaseClient();
@@ -709,6 +839,8 @@ export default function AdminPage() {
           { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
           { id: "catalog" as Tab, label: `CATALOG (${products.length})`, icon: Layers },
           { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
+          { id: "sales" as Tab, label: `SALES (${salesList.length})`, icon: Tag },
+          { id: "appearance" as Tab, label: "APPEARANCE", icon: Snowflake },
           { id: "codes" as Tab, label: `CLAIM CODES (${codes.length})`, icon: QrCode },
         ].map((t) => {
           const Icon = t.icon;
@@ -1077,17 +1209,37 @@ export default function AdminPage() {
                 }}
               />
               {previewUrl ? (
-                <div className="polaroid-frame mx-auto max-w-[230px]">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={previewUrl}
-                    alt="Preview"
-                    className="w-full aspect-[4/4.3] object-cover"
-                  />
-                  <div className="pt-2 font-mono text-[9px] text-ink uppercase">
-                    READY FOR BUCKET
+                category === "instant_film_polaroid" ? (
+                  <div className="polaroid-frame mx-auto max-w-[220px]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={previewUrl}
+                      alt="Instant Film Polaroid Preview"
+                      className="w-full aspect-[4/4.3] object-cover"
+                    />
+                    <div className="pt-2 font-mono text-[9px] text-ink uppercase">
+                      INSTANT FILM PREVIEW
+                    </div>
                   </div>
-                </div>
+                ) : category === "polaroid" ? (
+                  <div className="mx-auto max-w-[180px] aspect-[1/1.414] bg-ink border border-wire p-1.5 shadow-xl">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={previewUrl}
+                      alt="Miniature A4 Polaroid Preview"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="mx-auto max-w-[210px] aspect-[1/1.414] bg-ink border border-wire/80 p-2 shadow-2xl">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={previewUrl}
+                      alt="Poster Preview"
+                      className="w-full h-full object-contain"
+                    />
+                  </div>
+                )
               ) : (
                 <div className="py-10 sm:py-12 space-y-2">
                   <Upload className="w-7 h-7 text-stamp mx-auto" />
@@ -1139,6 +1291,7 @@ export default function AdminPage() {
                   onChange={(e) => setCategory(e.target.value as ProductCat)}
                   className="w-full bg-ink border border-wire px-2.5 py-2.5 font-mono text-[11px] text-bone"
                 >
+                  <option value="instant_film_polaroid">Instant Film Polaroid</option>
                   <option value="polaroid">Polaroids</option>
                   <option value="poster_a4">Poster A4</option>
                   <option value="poster_a3">Poster A3</option>
@@ -1501,6 +1654,257 @@ export default function AdminPage() {
                 </div>
               );
             })}
+          </div>
+        </div>
+      )}
+
+      {/* SALES TAB */}
+      {tab === "sales" && (
+        <div className="space-y-6">
+          <form
+            onSubmit={saveSale}
+            className="border border-wire bg-surface p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-2xl tracking-wide uppercase">
+                {editingSaleId ? "EDIT SALE" : "CREATE SALE"}
+              </h2>
+              {editingSaleId && (
+                <button
+                  type="button"
+                  onClick={resetSaleForm}
+                  className="font-mono text-[10px] text-muted hover:text-bone uppercase"
+                >
+                  CANCEL EDIT
+                </button>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div>
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  SALE TITLE
+                </label>
+                <input
+                  required
+                  value={saleTitle}
+                  onChange={(e) => setSaleTitle(e.target.value)}
+                  placeholder="MIDNIGHT DROP SALE"
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  APPLIES TO
+                </label>
+                <select
+                  value={saleAppliesTo}
+                  onChange={(e) => setSaleAppliesTo(e.target.value as SaleRule["applies_to"])}
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                >
+                  <option value="polaroids_only">Polaroids only</option>
+                  <option value="a4_only">A4 poster only</option>
+                  <option value="a3_only">A3 poster only</option>
+                  <option value="all_posters">All posters</option>
+                  <option value="all_items">All items</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  DISCOUNT TYPE
+                </label>
+                <select
+                  value={saleType}
+                  onChange={(e) => setSaleType(e.target.value as SaleRule["discount_type"])}
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                >
+                  <option value="percentage">Percentage (%)</option>
+                  <option value="freebie">Freebie one-liner</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              {saleType === "percentage" ? (
+                <div>
+                  <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                    DISCOUNT %
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min={1}
+                    max={90}
+                    value={salePercent}
+                    onChange={(e) => setSalePercent(Number(e.target.value))}
+                    className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                  />
+                </div>
+              ) : (
+                <div>
+                  <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                    FREEBIE TEXT (SHOWN IN RED)
+                  </label>
+                  <input
+                    required
+                    value={saleFreebie}
+                    onChange={(e) => setSaleFreebie(e.target.value)}
+                    placeholder="1 Polaroid free with 2 A4 posters"
+                    className="w-full bg-ink border border-wire px-3 py-2 text-xs text-bone"
+                  />
+                </div>
+              )}
+              <div>
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  START DATE &amp; TIME
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={saleStart}
+                  onChange={(e) => setSaleStart(e.target.value)}
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                />
+              </div>
+              <div>
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  END DATE &amp; TIME
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={saleEnd}
+                  onChange={(e) => setSaleEnd(e.target.value)}
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                />
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              className="btn-fluid bg-stamp text-bone px-7 py-2.5 font-mono text-[11px] font-bold tracking-[0.16em] uppercase hover:bg-stampDark"
+            >
+              {editingSaleId ? "UPDATE SALE" : "PUBLISH SALE"}
+            </button>
+          </form>
+
+          <div className="space-y-3">
+            {salesList.length === 0 ? (
+              <div className="border border-wire bg-surface py-12 text-center font-mono text-xs text-muted">
+                NO SALES CREATED YET.
+              </div>
+            ) : (
+              salesList.map((s) => (
+                <div
+                  key={s.id}
+                  className="border border-wire bg-surface p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-mono text-[11px]"
+                >
+                  <div className="space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-display text-xl text-bone tracking-wide">
+                        {s.title}
+                      </span>
+                      {s.discount_type === "percentage" ? (
+                        <span className="bg-[#FACC15] text-ink px-2 py-0.5 text-[10px] font-bold">
+                          {s.discount_percent}% OFF
+                        </span>
+                      ) : (
+                        <span className="text-stamp text-[10px] font-bold">
+                          {s.freebie_text}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] text-muted uppercase">
+                      {s.applies_to.replace(/_/g, " ")} ·{" "}
+                      {new Date(s.starts_at).toLocaleString("en-IN")} →{" "}
+                      {new Date(s.ends_at).toLocaleString("en-IN")}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleSaleActive(s)}
+                      className={
+                        s.is_active
+                          ? "stamp-solid"
+                          : "stamp-badge border-muted text-muted"
+                      }
+                    >
+                      {s.is_active ? "ON" : "OFF"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => startEditSale(s)}
+                      className="p-2 border border-wire text-bone hover:border-bone"
+                      aria-label="Edit sale"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => deleteSale(s)}
+                      className="p-2 border border-stamp/60 text-stamp hover:bg-stamp hover:text-bone"
+                      aria-label="Delete sale"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* APPEARANCE TAB */}
+      {tab === "appearance" && (
+        <div className="border border-wire bg-surface p-6 sm:p-8 max-w-xl space-y-5">
+          <div className="space-y-1">
+            <span className="stamp-badge">LIVE THEME CONTROLS</span>
+            <h2 className="font-display text-3xl tracking-wide uppercase">
+              APPEARANCE
+            </h2>
+            <p className="text-xs text-muted font-mono">
+              Toggle visual effects live across the entire site (syncs via Supabase).
+            </p>
+          </div>
+
+          <div className="border border-wire bg-ink p-4 flex items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Snowflake className={`w-5 h-5 ${snowfallOn ? "text-bone" : "text-muted"}`} />
+              <div>
+                <div className="font-mono text-xs font-bold text-bone uppercase">
+                  Falling Snowflakes
+                </div>
+                <div className="font-mono text-[10px] text-muted">
+                  Tiny GPU dots (22 particles — low-end phone safe).
+                </div>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={toggleSnowfall}
+              className={`px-3 py-1.5 border font-mono text-[10px] font-bold uppercase inline-flex items-center gap-2 transition-colors ${
+                snowfallOn
+                  ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                  : "border-wire bg-surface text-muted"
+              }`}
+            >
+              <span>{snowfallOn ? "ON" : "OFF"}</span>
+              <span
+                className={`w-7 h-3.5 rounded-full relative inline-flex items-center transition-colors ${
+                  snowfallOn ? "bg-emerald-500" : "bg-wire"
+                }`}
+              >
+                <span
+                  className={`w-2.5 h-2.5 rounded-full bg-bone transition-transform ${
+                    snowfallOn ? "translate-x-4" : "translate-x-0.5"
+                  }`}
+                />
+              </span>
+            </button>
           </div>
         </div>
       )}

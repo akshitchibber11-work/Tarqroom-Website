@@ -8,6 +8,7 @@ import { Footer } from "@/components/Footer";
 import { CartDrawer } from "@/components/CartDrawer";
 import { AuthModal } from "@/components/AuthModal";
 import { MovBar } from "@/components/MovBar";
+import { Snowfall } from "@/components/Snowfall";
 
 export const metadata: Metadata = {
   title: "TARQROOM — Polaroids & Posters | Dehradun",
@@ -40,6 +41,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans bg-ink text-bone min-h-screen flex flex-col film-grain">
         <StoreProvider>
+          <Snowfall />
           <Navbar />
           <main className="flex-1">{children}</main>
           <Footer />

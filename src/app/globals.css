@@ -270,6 +270,27 @@ body {
   transform: rotateY(180deg);
 }
 
+/* Ultra-light GPU snowfall dots (low-end device safe) */
+@keyframes snowFall {
+  0% {
+    transform: translate3d(0, -10px, 0);
+  }
+  100% {
+    transform: translate3d(18px, 102vh, 0);
+  }
+}
+
+.snow-dot {
+  position: absolute;
+  top: -10px;
+  border-radius: 9999px;
+  background-color: #f2ede4;
+  will-change: transform;
+  animation-name: snowFall;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
 /* Mobile-safe GPU marquee track */
 .marquee-track {
   display: flex;

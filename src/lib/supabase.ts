@@ -14,6 +14,8 @@ import type {
   Product,
   ProductCategory,
   ProductVariant,
+  RawProductCategory,
+  SaleRule,
   UserSession,
 } from "./types";
 
@@ -111,6 +113,7 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
         subtitle: row.subtitle ?? (cat === "posters" ? "Archival Matte Poster" : "Curated Polaroid Release"),
         description: row.description ?? "",
         category: cat,
+        rawCategory: row.category as RawProductCategory,
         folderId: row.folder_id ?? null,
         art: row.art ?? (cat === "posters" ? "red-darkroom" : cat === "blind-drops" ? "blind-envelope" : "after-hours"),
         accentHex: row.accent_hex ?? "#D92B2B",
@@ -153,6 +156,55 @@ export async function fetchCategoriesFromSupabase(): Promise<CategoryFolder[]> {
     if (!res.ok) return [];
     const rows = await res.json();
     return Array.isArray(rows) ? (rows as CategoryFolder[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchSiteSettings(): Promise<{ snowfallEnabled: boolean }> {
+  if (!isSupabaseConfigured) return { snowfallEnabled: false };
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/site_settings?select=key,value&key=eq.snowfall`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return { snowfallEnabled: false };
+    const rows = await res.json();
+    const first = Array.isArray(rows) ? rows[0] : null;
+    return { snowfallEnabled: Boolean(first?.value?.enabled) };
+  } catch {
+    return { snowfallEnabled: false };
+  }
+}
+
+export async function fetchActiveSales(): Promise<SaleRule[]> {
+  if (!isSupabaseConfigured) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/sales?select=*&is_active=eq.true&order=created_at.desc`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    if (!Array.isArray(rows)) return [];
+    const now = Date.now();
+    return (rows as SaleRule[]).filter((s) => {
+      const start = new Date(s.starts_at).getTime();
+      const end = new Date(s.ends_at).getTime();
+      return !Number.isNaN(start) && !Number.isNaN(end) && now >= start && now <= end;
+    });
   } catch {
     return [];
   }

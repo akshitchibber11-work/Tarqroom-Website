@@ -58,7 +58,7 @@ const POLAROID_USES = [
 ];
 
 export default function HomePage() {
-  const { products, addToCart, user, setAuthOpen } = useStore();
+  const { products, sales, addToCart, user, setAuthOpen } = useStore();
 
   const polaroidFeatured = products
     .filter((p) => p.category !== "posters" && p.featured)
@@ -95,9 +95,18 @@ export default function HomePage() {
 
   return (
     <div className="bg-ink text-bone">
-      {/* HERO — Raw Cult Archive */}
+      {/* Live Sale Banner (only shown when an active scheduled sale exists) */}
+      {sales.length > 0 && (
+        <div className="bg-[#FACC15] text-ink border-b border-ink py-2 px-4 text-center font-mono text-[11px] sm:text-xs font-bold tracking-[0.14em] uppercase">
+          {sales[0].discount_type === "percentage" && sales[0].discount_percent
+            ? `${sales[0].title} — ${sales[0].discount_percent}% OFF LIVE NOW`
+            : `${sales[0].title} — ${sales[0].freebie_text ?? "LIMITED OFFER LIVE"}`}
+        </div>
+      )}
+
+      {/* HERO — Raw Cult Archive (tightened desktop padding so quality bar stays visible above fold) */}
       <section className="relative border-b border-wire overflow-hidden">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-14 sm:py-20 lg:py-24 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 lg:py-11 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-7 space-y-6">
             <div className="flex flex-wrap items-center gap-3 hero-enter" style={{ animationDelay: "40ms" }}>
               <span className="stamp-solid">LOCAL DROPS ONLY</span>
@@ -173,7 +182,7 @@ export default function HomePage() {
           </div>
 
           {/* Right Polaroid stack visual + rotating circular seal */}
-          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[330px] sm:min-h-[460px] overflow-visible px-2 sm:px-0 mt-6 lg:mt-0">
+          <div className="lg:col-span-5 relative flex items-center justify-center min-h-[320px] sm:min-h-[390px] lg:min-h-[355px] overflow-visible px-2 sm:px-0 mt-6 lg:mt-0">
             {/* Clickable rotating TARQROOM seal pushed up-right — opens Profile Card */}
             <button
               type="button"
@@ -260,8 +269,8 @@ export default function HomePage() {
 
       {/* QUALITY STATEMENT BAR */}
       <section className="border-b border-wire bg-bone text-ink">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-3">
-          <p className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] leading-[0.98] tracking-wide uppercase">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-7 sm:py-10 lg:py-8 space-y-2">
+          <p className="font-display text-3xl sm:text-5xl lg:text-[3.3rem] leading-[0.98] tracking-wide uppercase">
             YOUR WALLS DESERVE BETTER.{" "}
             <span className="text-stamp">BUILT TO STAY, NOT CURL.</span>
           </p>
