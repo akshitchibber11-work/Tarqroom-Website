@@ -175,8 +175,8 @@ export function ProductCard({ product }: { product: Product }) {
                   <div className="w-full border-b border-dashed border-ink/30" />
                   <div className="w-4/5 border-b border-dashed border-ink/30" />
                 </div>
-                <div className="font-mono text-[8px] tracking-[0.14em] text-stamp text-center uppercase">
-                  SEALED IN KRAFT · NO REPRINTS
+                <div className="font-mono text-[8px] tracking-[0.06em] text-stamp text-center leading-snug font-bold">
+                  All Orders Printed In Premium Quality 300 GSM Card Stock. Lasts Forever!
                 </div>
               </div>
             </div>

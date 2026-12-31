@@ -8,6 +8,7 @@ interface ArchiveArtworkProps {
   code?: string;
   imageUrl?: string;
   className?: string;
+  fit?: "cover" | "contain";
 }
 
 /**
@@ -21,6 +22,7 @@ export function ArchiveArtwork({
   code = "TRQ-001",
   imageUrl,
   className = "",
+  fit = "cover",
 }: ArchiveArtworkProps) {
   const [imgFailed, setImgFailed] = React.useState(false);
 
@@ -35,8 +37,11 @@ export function ArchiveArtwork({
         <img
           src={imageUrl}
           alt={code}
+          loading="lazy"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-cover contrast-[1.06] saturate-[0.92]"
+          className={`w-full h-full ${
+            fit === "contain" ? "object-contain bg-ink" : "object-cover"
+          } contrast-[1.06] saturate-[0.92]`}
         />
         <span className="absolute bottom-2 right-2 font-mono text-[9px] tracking-[0.16em] text-bone/75 bg-ink/60 px-1.5 py-0.5">
           {code}

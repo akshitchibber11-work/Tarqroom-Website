@@ -3,18 +3,97 @@
 import React from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Check, Package, ShieldCheck, Mail } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Package,
+  ShieldCheck,
+  Mail,
+  Maximize2,
+  X,
+} from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
 import { ProductCard } from "@/components/ProductCard";
+import type { RawProductCategory } from "@/lib/types";
+
+interface FormatOption {
+  id: RawProductCategory;
+  label: string;
+  price: number;
+  note: string;
+  frame: "instant" | "mini-a4" | "poster";
+}
+
+const FORMAT_OPTIONS: FormatOption[] = [
+  {
+    id: "instant_film_polaroid",
+    label: "Instant Film Polaroid",
+    price: 25,
+    note: "Classic White Border",
+    frame: "instant",
+  },
+  {
+    id: "polaroid",
+    label: "Polaroid",
+    price: 25,
+    note: "Mini A4 Print",
+    frame: "mini-a4",
+  },
+  {
+    id: "poster_a5",
+    label: "A5 Poster",
+    price: 45,
+    note: "Desk / Shelf",
+    frame: "poster",
+  },
+  {
+    id: "poster_a4",
+    label: "A4 Poster",
+    price: 70,
+    note: "Wall Classic",
+    frame: "poster",
+  },
+  {
+    id: "poster_a3",
+    label: "A3 Poster",
+    price: 90,
+    note: "Statement Anchor",
+    frame: "poster",
+  },
+];
+
+function getInitialFormat(raw?: RawProductCategory, fallbackPrice?: number): RawProductCategory {
+  if (raw === "instant_film_polaroid") return "instant_film_polaroid";
+  if (raw === "polaroid") return "polaroid";
+  if (raw === "poster_a5" || fallbackPrice === 45) return "poster_a5";
+  if (raw === "poster_a3" || fallbackPrice === 90) return "poster_a3";
+  return "poster_a4";
+}
 
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
   const { products, addToCart } = useStore();
 
   const product = products.find((p) => p.slug === params.slug);
-  const [selectedIdx, setSelectedIdx] = React.useState(0);
+  const [formatId, setFormatId] = React.useState<RawProductCategory>("poster_a4");
   const [giftNote, setGiftNote] = React.useState("");
+  const [lightboxOpen, setLightboxOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (product) {
+      setFormatId(getInitialFormat(product.rawCategory, product.variants[0]?.price));
+    }
+  }, [product]);
+
+  React.useEffect(() => {
+    if (!lightboxOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setLightboxOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [lightboxOpen]);
 
   if (!product) {
     return (
@@ -31,21 +110,22 @@ export default function ProductDetailPage() {
     );
   }
 
-  const isPoster = product.category === "posters";
-  const variant = product.variants[selectedIdx] ?? product.variants[0];
+  const activeFormat =
+    FORMAT_OPTIONS.find((f) => f.id === formatId) ?? FORMAT_OPTIONS[3];
+
   const related = products
     .filter((p) => p.id !== product.id && p.category === product.category)
     .slice(0, 3);
 
   const handleAdd = () => {
     addToCart({
-      key: `${product.id}-${variant.id}-${giftNote.trim().slice(0, 12)}`,
+      key: `${product.id}-${activeFormat.id}-${giftNote.trim().slice(0, 12)}`,
       productId: product.id,
       slug: product.slug,
       code: product.code,
       title: product.title,
-      variantLabel: variant.label,
-      unitPrice: variant.price,
+      variantLabel: activeFormat.label,
+      unitPrice: activeFormat.price,
       qty: 1,
       art: product.art,
       imageUrl: product.imageUrl,
@@ -64,34 +144,72 @@ export default function ProductDetailPage() {
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14">
-        {/* Preview stage */}
-        <div className="lg:col-span-6 bg-[#101010] border border-wire p-8 sm:p-14 flex items-center justify-center min-h-[420px]">
-          {isPoster ? (
-            <div className="w-full max-w-sm aspect-[3/4] border border-wire shadow-2xl">
-              <ArchiveArtwork
-                variant={product.art}
-                code={product.code}
-                imageUrl={product.imageUrl}
-              />
-            </div>
-          ) : (
-            <div className="polaroid-frame w-full max-w-xs rotate-[-1deg] hover:rotate-0 transition-transform duration-300">
-              <div className="aspect-[4/4.3]">
+        {/* Live Category-Aware Preview Stage + Full Image Trigger */}
+        <div className="lg:col-span-6 relative bg-[#101010] border border-wire p-6 sm:p-12 flex flex-col items-center justify-center min-h-[420px]">
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            className="absolute top-3.5 right-3.5 z-10 inline-flex items-center gap-1.5 bg-ink/90 border border-wire px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-bone hover:border-stamp hover:text-stamp transition-colors"
+          >
+            <Maximize2 className="w-3 h-3" /> FULL PREVIEW
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(true)}
+            className="w-full flex items-center justify-center focus:outline-none cursor-zoom-in"
+            aria-label="Open full image preview"
+          >
+            {activeFormat.frame === "instant" ? (
+              <div className="polaroid-frame w-full max-w-[300px] rotate-[-1deg] hover:rotate-0 transition-transform duration-300">
+                <div className="aspect-[4/4.3] w-full overflow-hidden">
+                  <ArchiveArtwork
+                    variant={product.art}
+                    code={product.code}
+                    imageUrl={product.imageUrl}
+                    fit="contain"
+                  />
+                </div>
+                <div className="pt-3 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] text-ink">
+                  <span className="font-bold truncate pr-2">{product.title}</span>
+                  <span className="text-stamp font-bold shrink-0">₹25</span>
+                </div>
+              </div>
+            ) : activeFormat.frame === "mini-a4" ? (
+              <div className="w-full max-w-[230px] aspect-[1/1.414] bg-ink border border-wire p-1.5 shadow-2xl transition-all duration-300">
                 <ArchiveArtwork
                   variant={product.art}
                   code={product.code}
                   imageUrl={product.imageUrl}
+                  fit="contain"
                 />
               </div>
-              <div className="pt-3 flex items-center justify-between font-mono text-[10px] tracking-[0.12em] text-ink">
-                <span className="font-bold">{product.code}</span>
-                <span className="text-stamp font-bold">₹25 / FRAME</span>
+            ) : (
+              <div
+                className={`w-full aspect-[1/1.414] bg-ink border border-wire p-2 shadow-2xl transition-all duration-300 ${
+                  activeFormat.id === "poster_a5"
+                    ? "max-w-[250px]"
+                    : activeFormat.id === "poster_a3"
+                    ? "max-w-[360px]"
+                    : "max-w-[310px]"
+                }`}
+              >
+                <ArchiveArtwork
+                  variant={product.art}
+                  code={product.code}
+                  imageUrl={product.imageUrl}
+                  fit="contain"
+                />
               </div>
-            </div>
-          )}
+            )}
+          </button>
+
+          <div className="mt-5 font-mono text-[10px] tracking-[0.14em] text-muted uppercase">
+            {activeFormat.label} · 300 GSM Card Stock
+          </div>
         </div>
 
-        {/* Details & actions */}
+        {/* Details & Format Switcher */}
         <div className="lg:col-span-6 flex flex-col justify-center space-y-6">
           <div className="flex flex-wrap items-center gap-3">
             {product.badge && <span className="stamp-solid">{product.badge}</span>}
@@ -110,9 +228,9 @@ export default function ProductDetailPage() {
           </div>
 
           <div className="font-display text-4xl text-bone">
-            ₹{variant.price}
+            ₹{activeFormat.price}
             <span className="font-mono text-xs text-muted font-normal ml-3 uppercase tracking-[0.14em]">
-              {variant.unitNote}
+              {activeFormat.label} · {activeFormat.note}
             </span>
           </div>
 
@@ -120,29 +238,30 @@ export default function ProductDetailPage() {
             {product.description}
           </p>
 
-          {/* Variant selector */}
+          {/* Format / Preview Toggle (changes both live frame preview & price!) */}
           <div className="space-y-2.5 pt-2">
             <div className="font-mono text-[10px] tracking-[0.18em] text-muted uppercase">
-              {isPoster ? "SELECT PRINT SIZE" : "SELECT PACK SIZE"}
+              SWITCH FORMAT &amp; PREVIEW
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              {product.variants.map((v, i) => {
-                const active = i === selectedIdx;
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              {FORMAT_OPTIONS.map((opt) => {
+                const active = opt.id === activeFormat.id;
                 return (
                   <button
-                    key={v.id}
-                    onClick={() => setSelectedIdx(i)}
+                    key={opt.id}
+                    type="button"
+                    onClick={() => setFormatId(opt.id)}
                     className={`p-3 border text-left transition-colors ${
                       active
                         ? "border-stamp bg-stamp/10 text-bone"
                         : "border-wire bg-surface text-bone/80 hover:border-bone"
                     }`}
                   >
-                    <div className="font-mono text-[11px] font-bold tracking-[0.08em]">
-                      {v.label}
+                    <div className="font-mono text-[11px] font-bold tracking-[0.04em] leading-snug">
+                      {opt.label}
                     </div>
                     <div className="font-mono text-xs text-muted mt-0.5">
-                      ₹{v.price} · {v.unitNote}
+                      ₹{opt.price} · {opt.note}
                     </div>
                   </button>
                 );
@@ -168,15 +287,15 @@ export default function ProductDetailPage() {
 
           <button
             onClick={handleAdd}
-            className="w-full sm:w-auto px-10 py-4 bg-stamp text-bone font-mono text-xs font-bold tracking-[0.2em] uppercase hover:bg-stampDark transition-colors"
+            className="btn-fluid w-full sm:w-auto px-10 py-4 bg-stamp text-bone font-mono text-xs font-bold tracking-[0.2em] uppercase hover:bg-stampDark"
           >
-            ADD TO BAG — ₹{variant.price}
+            ADD TO BAG — ₹{activeFormat.price}
           </button>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-4 border-t border-wire font-mono text-[10px] tracking-[0.12em] text-muted uppercase">
             <div className="flex items-center gap-2">
               <Package className="w-3.5 h-3.5 text-stamp shrink-0" />
-              SEALED KRAFT SLEEVE
+              300 GSM CARD STOCK
             </div>
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-3.5 h-3.5 text-stamp shrink-0" />
@@ -201,6 +320,45 @@ export default function ProductDetailPage() {
             ))}
           </div>
         </section>
+      )}
+
+      {/* Full Image Preview Lightbox */}
+      {lightboxOpen && (
+        <div
+          className="fixed inset-0 z-[120] bg-black/95 flex items-center justify-center p-4 sm:p-8 backdrop-in"
+          onClick={() => setLightboxOpen(false)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxOpen(false)}
+            className="absolute top-4 right-4 z-10 p-2.5 bg-ink border border-wire text-bone hover:border-stamp hover:text-stamp"
+            aria-label="Close full image preview"
+          >
+            <X className="w-5 h-5" />
+          </button>
+
+          <div
+            className="relative max-w-4xl w-full h-[85vh] flex items-center justify-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {product.imageUrl ? (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                src={product.imageUrl}
+                alt={product.title}
+                className="max-w-full max-h-full object-contain border border-wire shadow-2xl"
+              />
+            ) : (
+              <div className="w-full max-w-md aspect-[3/4] border border-wire">
+                <ArchiveArtwork
+                  variant={product.art}
+                  code={product.code}
+                  fit="contain"
+                />
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </div>
   );
