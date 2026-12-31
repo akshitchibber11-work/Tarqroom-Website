@@ -62,7 +62,7 @@ export const IG_DM_URL = "https://ig.me/m/tarqroom";
  * Formats the clipboard text shown when the customer clicks "COPY & OPEN IG DM".
  */
 export function buildOrderClipboardText(orderCode: string): string {
-  return `Order ${orderCode} logged. Ready for dispatch.`;
+  return `TARQROOM Order Code: ${orderCode} — Logged & ready for payment via Instagram DM.`;
 }
 
 /**

@@ -263,6 +263,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const addToCart = (item: CartItem) => {
+    if (!user) {
+      notify("SIGN IN WITH GOOGLE TO ORDER", "stamp");
+      setAuthOpen(true);
+      return;
+    }
     setCart((prev) => {
       const existing = prev.find((c) => c.key === item.key);
       if (existing) {

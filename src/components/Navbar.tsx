@@ -3,8 +3,9 @@
 import React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ShoppingBag, User, Menu, X, Volume2, VolumeX } from "lucide-react";
+import { ShoppingBag, User, Menu, X, Volume2, VolumeX, Instagram } from "lucide-react";
 import { useStore } from "./StoreProvider";
+import { ProfileCardPopover } from "./ProfileCardPopover";
 
 const BASE_NAV_LINKS = [
   { href: "/shop", label: "ARCHIVE" },
@@ -26,6 +27,7 @@ export function Navbar() {
     toggleSound,
   } = useStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
+  const [profileCardOpen, setProfileCardOpen] = React.useState(false);
 
   const navLinks = isAdmin
     ? [...BASE_NAV_LINKS, { href: "/admin", label: "ADMIN" }]
@@ -33,11 +35,11 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
-      {/* Raw marquee strip */}
+      {/* Raw marquee strip (GPU-accelerated for smooth mobile + desktop) */}
       <div className="bg-bone text-ink overflow-hidden py-1.5 border-b border-ink">
-        <div className="flex whitespace-nowrap animate-marquee font-mono text-[10px] tracking-[0.2em] uppercase font-medium">
+        <div className="marquee-track font-mono text-[10px] tracking-[0.2em] uppercase font-medium">
           {[0, 1].map((loop) => (
-            <div key={loop} className="flex items-center gap-8 pr-8">
+            <div key={loop} className="flex items-center gap-8 pr-8 shrink-0">
               <span>TARQROOM ARCHIVE</span>
               <span className="text-stamp">●</span>
               <span>POLAROIDS ₹25 / FRAME</span>
@@ -46,7 +48,7 @@ export function Navbar() {
               <span className="text-stamp">●</span>
               <span>DELIVERING TO: UPES BIDHOLI · KANDOLI · PONDHA · PREMNAGAR</span>
               <span className="text-stamp">●</span>
-              <span>FREE LOCAL DROP ABOVE ₹499</span>
+              <span>PAYMENTS VIA INSTAGRAM DM (@TARQROOM)</span>
               <span className="text-stamp">●</span>
             </div>
           ))}
@@ -90,7 +92,18 @@ export function Navbar() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 sm:gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-2.5">
+          <a
+            href="https://instagram.com/tarqroom"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center justify-center border border-wire p-2 text-bone/85 hover:border-stamp hover:text-stamp transition-colors"
+            title="TARQROOM on Instagram"
+            aria-label="TARQROOM on Instagram"
+          >
+            <Instagram className="w-3.5 h-3.5" />
+          </a>
+
           <button
             onClick={toggleSound}
             className={`hidden lg:inline-flex items-center gap-1.5 border px-2.5 py-1.5 font-mono text-[9px] tracking-[0.14em] uppercase transition-colors ${
@@ -108,20 +121,37 @@ export function Navbar() {
             <span>{soundEnabled ? "SND: ON" : "SND: OFF"}</span>
           </button>
 
-          <button
-            onClick={() => setAuthOpen(true)}
-            className="hidden sm:inline-flex items-center gap-2 border border-wire px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase text-bone/85 hover:border-bone transition-colors"
-            title="Account"
-          >
-            <User className="w-3.5 h-3.5" />
-            <span>
-              {user
-                ? isAdmin
-                  ? "ADMIN"
-                  : (profile?.username ?? user.name).slice(0, 10)
-                : "SIGN IN"}
-            </span>
-          </button>
+          <div className="relative">
+            <button
+              onClick={() => {
+                if (user) {
+                  setProfileCardOpen((v) => !v);
+                } else {
+                  setAuthOpen(true);
+                }
+              }}
+              className={`inline-flex items-center gap-2 border px-2.5 sm:px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase transition-colors ${
+                profileCardOpen && user
+                  ? "border-stamp text-stamp"
+                  : "border-wire text-bone/85 hover:border-bone"
+              }`}
+              title={user ? "Open profile card" : "Sign in with Google"}
+            >
+              <User className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">
+                {user
+                  ? isAdmin
+                    ? "ADMIN"
+                    : (profile?.username ?? user.name).slice(0, 10)
+                  : "SIGN IN"}
+              </span>
+            </button>
+
+            <ProfileCardPopover
+              open={profileCardOpen}
+              onClose={() => setProfileCardOpen(false)}
+            />
+          </div>
 
           <button
             onClick={() => setCartOpen(true)}

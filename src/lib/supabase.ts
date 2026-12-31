@@ -20,20 +20,30 @@ export const isSupabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 interface SupabaseProductRow {
   id: string;
   slug: string;
-  code: string;
+  code?: string | null;
   title: string;
   subtitle?: string | null;
   description?: string | null;
-  category: ProductCategory;
+  category: string;
   art?: ArtVariant | null;
   accent_hex?: string | null;
   image_path?: string | null;
   image_url?: string | null;
   badge?: string | null;
+  offer_tag?: string | null;
   edition_label?: string | null;
   stock?: number | null;
+  stock_qty?: number | null;
+  price?: number | null;
   featured?: boolean | null;
   variants?: ProductVariant[] | null;
+}
+
+function mapCategory(raw: string): ProductCategory {
+  if (raw === "poster" || raw === "posters") return "posters";
+  if (raw === "blind_drop" || raw === "blind-drops") return "blind-drops";
+  if (raw === "letter-gifting") return "letter-gifting";
+  return "polaroid-issues";
 }
 
 /**
@@ -74,35 +84,43 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
     const rows: SupabaseProductRow[] = await res.json();
     if (!Array.isArray(rows) || rows.length === 0) return null;
 
-    return rows.map((row) => ({
-      id: row.id,
-      slug: row.slug,
-      code: row.code,
-      title: row.title,
-      subtitle: row.subtitle ?? "",
-      description: row.description ?? "",
-      category: row.category,
-      art: row.art ?? (row.category === "posters" ? "red-darkroom" : "after-hours"),
-      accentHex: row.accent_hex ?? "#D92B2B",
-      imageUrl: resolveSupabaseDesignUrl(row.image_url ?? row.image_path),
-      badge: row.badge ?? undefined,
-      editionLabel: row.edition_label ?? "EDITION 01",
-      stock: typeof row.stock === "number" ? row.stock : 25,
-      featured: Boolean(row.featured),
-      variants:
-        Array.isArray(row.variants) && row.variants.length > 0
-          ? row.variants
-          : row.category === "posters"
-          ? [
-              { id: "a5", label: "A5 Print", price: 45, unitNote: "Desk / Shelf" },
-              { id: "a4", label: "A4 Print", price: 70, unitNote: "Wall Classic" },
-              { id: "a3", label: "A3 Print", price: 90, unitNote: "Statement Anchor" },
-            ]
-          : [
-              { id: "set-9", label: "Set of 9 Frames", price: 225, unitNote: "₹25 / frame" },
-              { id: "set-18", label: "Double Roll (18)", price: 450, unitNote: "₹25 / frame" },
-            ],
-    }));
+    return rows.map((row) => {
+      const cat = mapCategory(row.category);
+      const stockNum =
+        typeof row.stock_qty === "number"
+          ? row.stock_qty
+          : typeof row.stock === "number"
+          ? row.stock
+          : 25;
+      const basePrice = typeof row.price === "number" && row.price > 0 ? row.price : cat === "posters" ? 70 : 225;
+      return {
+        id: row.id,
+        slug: row.slug,
+        code: row.slug.toUpperCase().slice(0, 11),
+        title: row.title,
+        subtitle: row.subtitle ?? (cat === "posters" ? "Archival Matte Poster" : "Curated Polaroid Release"),
+        description: row.description ?? "",
+        category: cat,
+        art: row.art ?? (cat === "posters" ? "red-darkroom" : cat === "blind-drops" ? "blind-envelope" : "after-hours"),
+        accentHex: row.accent_hex ?? "#D92B2B",
+        imageUrl: resolveSupabaseDesignUrl(row.image_url ?? row.image_path),
+        badge: row.offer_tag ?? row.badge ?? undefined,
+        editionLabel: row.edition_label ?? `${stockNum} IN STOCK`,
+        stock: stockNum,
+        featured: row.featured !== false,
+        variants:
+          Array.isArray(row.variants) && row.variants.length > 0
+            ? row.variants
+            : [
+                {
+                  id: "standard",
+                  label: cat === "posters" ? "Standard Print" : "Standard Pack",
+                  price: basePrice,
+                  unitNote: cat === "posters" ? "Archival Matte" : "₹25 / frame",
+                },
+              ],
+      };
+    });
   } catch {
     return null;
   }

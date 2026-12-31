@@ -2,32 +2,44 @@
 
 import React from "react";
 import Link from "next/link";
-import { CheckCircle2, Lock, Mail, ArrowRight } from "lucide-react";
 import {
-  DELIVERY_ZONES,
-  FLAT_SHIPPING_FEE,
-  FREE_SHIPPING_THRESHOLD,
-  MIN_ORDER_AMOUNT,
-} from "@/lib/catalog";
-import { triggerRazorpayCheckout } from "@/lib/razorpay";
-import { sendAutomatedEmail } from "@/lib/emailjs";
+  CheckCircle2,
+  Lock,
+  Copy,
+  Instagram,
+  ArrowRight,
+  AlertCircle,
+} from "lucide-react";
+import { DELIVERY_ZONES, MIN_ORDER_AMOUNT } from "@/lib/catalog";
+import {
+  IG_DM_URL,
+  submitOrderAndNotify,
+  type FinalizedOrder,
+} from "@/lib/orderService";
 import { useStore } from "@/components/StoreProvider";
 
 export default function CheckoutPage() {
-  const { cart, subtotal, clearCart, addOrder, user, setAuthOpen, notify } =
-    useStore();
+  const {
+    cart,
+    subtotal,
+    clearCart,
+    user,
+    accessToken,
+    signInWithGoogle,
+    notify,
+  } = useStore();
 
   const [name, setName] = React.useState(user?.name ?? "");
   const [email, setEmail] = React.useState(user?.email ?? "");
-  const [phone, setPhone] = React.useState("");
+  const [igHandle, setIgHandle] = React.useState("");
   const [zone, setZone] = React.useState<string>(DELIVERY_ZONES[0]);
   const [address, setAddress] = React.useState("");
+  const [note, setNote] = React.useState("");
   const [processing, setProcessing] = React.useState(false);
+  const [errorMsg, setErrorMsg] = React.useState("");
   const [confirmed, setConfirmed] = React.useState<{
-    orderId: string;
-    paymentId: string;
-    email: string;
-    total: number;
+    order: FinalizedOrder;
+    clipboardText: string;
   } | null>(null);
 
   React.useEffect(() => {
@@ -37,147 +49,177 @@ export default function CheckoutPage() {
     }
   }, [user, name, email]);
 
-  const shipping =
-    subtotal === 0 ? 0 : subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : FLAT_SHIPPING_FEE;
-  const total = subtotal + shipping;
   const belowMin = subtotal < MIN_ORDER_AMOUNT;
 
-  const handlePay = async (e: React.FormEvent) => {
+  const handleProceed = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user || !accessToken) {
+      notify("SIGN IN WITH GOOGLE TO ORDER", "stamp");
+      return;
+    }
     if (belowMin || cart.length === 0) return;
 
     setProcessing(true);
-    const payment = await triggerRazorpayCheckout(total);
-    if (!payment.success) {
-      notify("PAYMENT FAILED — TRY AGAIN", "stamp");
+    setErrorMsg("");
+
+    try {
+      const result = await submitOrderAndNotify(
+        {
+          items: cart.map((item) => ({
+            product_id: item.productId,
+            quantity: item.qty,
+            variant: item.variantLabel,
+          })),
+          customer_name: name,
+          customer_email: email,
+          ig_handle: igHandle,
+          address: `${zone} — ${address}`,
+          note,
+        },
+        accessToken
+      );
+
+      clearCart();
+      setConfirmed({
+        order: result.order,
+        clipboardText: result.clipboardText,
+      });
+      notify(`ORDER CODE ${result.order.order_code} LOGGED!`, "stamp");
+    } catch (err) {
+      const msg =
+        err instanceof Error ? err.message : "Could not log order. Please retry.";
+      setErrorMsg(msg);
+      notify(msg, "stamp");
+    } finally {
       setProcessing(false);
-      return;
     }
-
-    const orderId = `TRQ-${new Date().toISOString().slice(2, 10).replace(/-/g, "")}-${Math.floor(
-      100 + Math.random() * 900
-    )}`;
-    const itemsSummary = cart
-      .map((c) => `${c.title} (${c.variantLabel}${c.qty > 1 ? ` × ${c.qty}` : ""})`)
-      .join(", ");
-
-    addOrder({
-      id: orderId,
-      createdAt: new Date().toLocaleString("en-IN", {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit",
-      }),
-      customerName: name,
-      customerEmail: email,
-      phone,
-      city: zone,
-      state: "Dehradun",
-      pinCode: address.slice(0, 32),
-      itemsSummary,
-      itemCount: cart.reduce((s, c) => s + c.qty, 0),
-      total,
-      status: "CONFIRMED",
-      paymentId: payment.paymentId,
-    });
-
-    await sendAutomatedEmail({
-      to: email,
-      subject: `ORDER ${orderId} CONFIRMED — TARQROOM ARCHIVE`,
-      template: "ORDER_CONFIRMATION",
-      body: `We received your order (${itemsSummary}). Total: ₹${total}.`,
-    });
-
-    clearCart();
-    setProcessing(false);
-    setConfirmed({ orderId, paymentId: payment.paymentId, email, total });
-    notify(`ORDER ${orderId} CONFIRMED!`, "stamp");
   };
 
+  const handleCopyAndOpenIg = async () => {
+    if (!confirmed) return;
+    try {
+      await navigator.clipboard.writeText(confirmed.clipboardText);
+      notify(`COPIED ${confirmed.order.order_code} — PASTE IN IG DM`, "stamp");
+    } catch {
+      notify("OPENING INSTAGRAM DM...");
+    }
+    window.open(IG_DM_URL, "_blank", "noopener,noreferrer");
+  };
+
+  // Confirmation screen with giant 5-letter code + 1-click Copy & Open IG DM
   if (confirmed) {
     return (
-      <div className="max-w-2xl mx-auto px-4 sm:px-6 py-20 text-center space-y-6">
+      <div className="max-w-xl mx-auto px-4 sm:px-6 py-16 sm:py-24 text-center space-y-6">
         <CheckCircle2 className="w-12 h-12 text-stamp mx-auto" />
-        <span className="stamp-solid">ORDER CONFIRMED</span>
-        <h1 className="font-display text-5xl tracking-wide uppercase">
-          SEALED INTO THE QUEUE.
+        <span className="stamp-solid">PENDING VERIFICATION</span>
+        <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+          ORDER LOGGED.
         </h1>
+
         <p className="text-sm text-muted max-w-md mx-auto leading-relaxed">
-          Order <strong className="text-bone">{confirmed.orderId}</strong> has been
-          saved to your Founder Admin Console. An automated EmailJS confirmation
-          preview was triggered for <strong className="text-bone">{confirmed.email}</strong>.
+          Your order is saved in our system.{" "}
+          <strong className="text-bone">
+            Payment is completed exclusively via Instagram DM (@tarqroom).
+          </strong>{" "}
+          Tap the button below to copy your 5-letter code and send it straight
+          to us.
         </p>
-        <div className="border border-wire bg-surface p-5 font-mono text-[11px] text-left space-y-2 max-w-md mx-auto">
-          <div className="text-[9px] tracking-[0.22em] text-stamp uppercase pb-1 border-b border-wire">
-            // DARKROOM TELEGRAM (EMAILJS PREVIEW)
+
+        {/* Giant 5-letter order code */}
+        <div className="border-2 border-stamp bg-surface py-6 px-4 space-y-2 max-w-sm mx-auto">
+          <div className="font-mono text-[9px] tracking-[0.26em] text-muted uppercase">
+            YOUR 5-LETTER CODE
           </div>
-          <p className="text-[11px] text-bone/85 leading-relaxed py-1">
-            &ldquo;Your frames are being cut by hand. Expect silence until
-            dispatch.&rdquo;
-          </p>
-          <div className="flex justify-between pt-2 border-t border-wire/70">
-            <span className="text-muted">ORDER ID</span>
-            <span className="text-bone">{confirmed.orderId}</span>
+          <div className="font-display text-5xl sm:text-6xl tracking-[0.2em] text-bone">
+            {confirmed.order.order_code}
           </div>
-          <div className="flex justify-between">
-            <span className="text-muted">PAYMENT ID (MOCK)</span>
-            <span className="text-bone">{confirmed.paymentId}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-muted">AMOUNT PAID</span>
-            <span className="text-stamp font-bold">₹{confirmed.total}</span>
-          </div>
-          <div className="flex items-center gap-2 pt-2 border-t border-wire text-[10px] text-muted">
-            <Mail className="w-3.5 h-3.5 text-stamp" />
-            DISPATCH ALERTS WILL FIRE WHEN MARKED SHIPPED IN /ADMIN
+          <div className="font-mono text-xs text-stamp font-bold">
+            SERVER TOTAL: ₹{confirmed.order.total_amount}
           </div>
         </div>
-        <div className="flex flex-wrap justify-center gap-3 pt-2">
-          <Link
-            href="/admin"
-            className="bg-stamp text-bone px-6 py-3 font-mono text-xs font-bold tracking-[0.16em] uppercase"
+
+        <button
+          onClick={handleCopyAndOpenIg}
+          className="btn-fluid w-full max-w-sm mx-auto py-4 px-6 bg-stamp text-bone font-mono text-xs font-bold tracking-[0.16em] uppercase flex items-center justify-center gap-2 hover:bg-stampDark"
+        >
+          <Copy className="w-4 h-4" />
+          <span>COPY CODE &amp; OPEN IG DM</span>
+          <Instagram className="w-4 h-4" />
+        </button>
+
+        <div className="border border-wire bg-surface p-4 font-mono text-[10px] text-left space-y-1.5 max-w-sm mx-auto text-muted">
+          <div className="flex justify-between">
+            <span>STATUS</span>
+            <span className="text-bone">pending_verification</span>
+          </div>
+          <div className="flex justify-between">
+            <span>PAYMENT</span>
+            <span className="text-bone">Instagram DM (@tarqroom)</span>
+          </div>
+          <div className="flex justify-between">
+            <span>DELIVERY</span>
+            <span className="text-bone truncate max-w-[180px]">
+              {confirmed.order.address}
+            </span>
+          </div>
+          <div className="pt-2 border-t border-wire text-[9px]">
+            Once our admin verifies your payment in DM, your status flips to
+            PAID and printing begins.
+          </div>
+        </div>
+
+        <Link
+          href="/shop"
+          className="inline-block border border-wire text-bone px-6 py-2.5 font-mono text-[11px] tracking-[0.16em] uppercase hover:border-bone"
+        >
+          BACK TO ARCHIVE
+        </Link>
+      </div>
+    );
+  }
+
+  // Mandatory Google Sign-In Gate (cannot order without signing in!)
+  if (!user) {
+    return (
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-20 sm:py-28 text-center">
+        <div className="border border-wire bg-surface p-8 sm:p-12 space-y-5">
+          <Lock className="w-8 h-8 text-stamp mx-auto" />
+          <span className="stamp-solid">SIGN IN REQUIRED</span>
+          <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+            LOGIN TO ORDER
+          </h1>
+          <p className="text-sm text-muted leading-relaxed">
+            Every TARQROOM order is tied to your verified Google account.
+            Payments are completed exclusively via{" "}
+            <strong className="text-bone">Instagram DM (@tarqroom)</strong>.
+          </p>
+          <button
+            onClick={signInWithGoogle}
+            className="btn-fluid w-full py-3.5 bg-bone text-ink font-mono text-xs font-bold tracking-[0.16em] uppercase hover:bg-stamp hover:text-bone"
           >
-            VIEW IN ADMIN CONSOLE
-          </Link>
-          <Link
-            href="/shop"
-            className="border border-wire text-bone px-6 py-3 font-mono text-xs tracking-[0.16em] uppercase hover:border-bone"
-          >
-            CONTINUE BROWSING
-          </Link>
+            CONTINUE WITH GOOGLE
+          </button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16">
-      <div className="pb-8 border-b border-wire flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-        <div>
-          <span className="stamp-badge mb-3">LOCAL DROP ONLY</span>
-          <h1 className="font-display text-5xl tracking-wide uppercase leading-none">
-            CHECKOUT
-          </h1>
-          <p className="text-xs font-mono text-muted mt-2">
-            DELIVERING TO: UPES BIDHOLI · KANDOLI CAMPUS · PONDHA ROUTE · PREMNAGAR
-          </p>
-        </div>
-        {!user && (
-          <button
-            onClick={() => setAuthOpen(true)}
-            className="border border-wire px-4 py-2 font-mono text-[10px] tracking-[0.14em] uppercase text-bone hover:border-stamp"
-          >
-            SIGN IN WITH GOOGLE (OPTIONAL)
-          </button>
-        )}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
+      <div className="pb-6 border-b border-wire space-y-2">
+        <span className="stamp-badge">PAYMENT VIA INSTAGRAM DM ONLY</span>
+        <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+          CHECKOUT
+        </h1>
+        <p className="text-xs font-mono text-muted">
+          UPES BIDHOLI · KANDOLI CAMPUS · PONDHA ROUTE · PREMNAGAR
+        </p>
       </div>
 
       {cart.length === 0 ? (
         <div className="py-20 text-center space-y-4">
-          <div className="stamp-badge">BAG IS EMPTY</div>
-          <p className="text-sm text-muted">Add a Polaroid issue or custom roll first.</p>
+          <div className="stamp-badge">ENVELOPE IS EMPTY</div>
+          <p className="text-sm text-muted">Add a Polaroid issue or poster first.</p>
           <Link
             href="/shop"
             className="inline-flex items-center gap-2 bg-bone text-ink px-6 py-3 font-mono text-xs font-bold tracking-[0.16em] uppercase"
@@ -187,13 +229,13 @@ export default function CheckoutPage() {
         </div>
       ) : (
         <form
-          onSubmit={handlePay}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-10 pt-10"
+          onSubmit={handleProceed}
+          className="grid grid-cols-1 lg:grid-cols-12 gap-8 sm:gap-10 pt-8"
         >
-          {/* Shipping details */}
-          <div className="lg:col-span-7 space-y-6">
+          {/* Customer & delivery details */}
+          <div className="lg:col-span-7 space-y-5">
             <h2 className="font-display text-2xl tracking-wide uppercase">
-              DELIVERY ADDRESS
+              DELIVERY DETAILS
             </h2>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -210,21 +252,21 @@ export default function CheckoutPage() {
               </div>
               <div>
                 <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                  PHONE (10 DIGITS)
+                  INSTAGRAM HANDLE
                 </label>
                 <input
                   required
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="98XXXXXXXX"
-                  className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone focus:outline-none focus:border-bone"
+                  value={igHandle}
+                  onChange={(e) => setIgHandle(e.target.value)}
+                  placeholder="@yourusername"
+                  className="w-full bg-surface border border-wire px-3.5 py-2.5 font-mono text-xs text-bone focus:outline-none focus:border-bone"
                 />
               </div>
             </div>
 
             <div>
               <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
-                EMAIL (FOR ORDER &amp; TRACKING UPDATES)
+                EMAIL (GOOGLE VERIFIED)
               </label>
               <input
                 type="email"
@@ -266,18 +308,22 @@ export default function CheckoutPage() {
               />
             </div>
 
-            <div className="border border-wire/80 bg-surface/60 px-4 py-3 font-mono text-[10px] tracking-[0.1em] text-muted">
-              WE CURRENTLY DELIVER EXCLUSIVELY TO{" "}
-              <span className="text-bone">
-                UPES BIDHOLI, KANDOLI CAMPUS, PONDHA ROUTE &amp; PREMNAGAR
-              </span>
-              .
+            <div>
+              <label className="block font-mono text-[10px] tracking-[0.14em] text-muted uppercase mb-1.5">
+                NOTE (OPTIONAL)
+              </label>
+              <input
+                value={note}
+                onChange={(e) => setNote(e.target.value)}
+                placeholder="Gift note, preferred handover time, etc."
+                className="w-full bg-surface border border-wire px-3.5 py-2.5 text-sm text-bone placeholder:text-muted/60 focus:outline-none focus:border-bone"
+              />
             </div>
           </div>
 
           {/* Order summary */}
           <div className="lg:col-span-5">
-            <div className="border border-wire bg-surface p-6 space-y-5 sticky top-24">
+            <div className="border border-wire bg-surface p-5 sm:p-6 space-y-5 lg:sticky lg:top-24">
               <h2 className="font-display text-2xl tracking-wide uppercase">
                 ORDER SUMMARY
               </h2>
@@ -305,37 +351,37 @@ export default function CheckoutPage() {
 
               <div className="space-y-2 font-mono text-[11px]">
                 <div className="flex justify-between text-muted">
-                  <span>SUBTOTAL</span>
+                  <span>ESTIMATED SUBTOTAL</span>
                   <span className="text-bone">₹{subtotal}</span>
                 </div>
-                <div className="flex justify-between text-muted">
-                  <span>LOCAL DROP FEE</span>
-                  <span className="text-bone">
-                    {shipping === 0 ? "FREE" : `₹${shipping}`}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm text-bone font-bold pt-2 border-t border-wire">
-                  <span>TOTAL</span>
-                  <span>₹{total}</span>
+                <div className="text-[10px] text-muted leading-relaxed pt-1 border-t border-wire">
+                  Final price is calculated and verified server-side by our
+                  backend when you generate your code.{" "}
+                  <strong className="text-bone">
+                    Payment is done strictly through Instagram DM (@tarqroom).
+                  </strong>
                 </div>
               </div>
+
+              {errorMsg && (
+                <div className="border border-stamp/70 bg-stamp/10 p-3 flex items-start gap-2 font-mono text-[10px] text-stamp">
+                  <AlertCircle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                  <span>{errorMsg}</span>
+                </div>
+              )}
 
               <button
                 type="submit"
                 disabled={processing || belowMin}
-                className="w-full py-3.5 bg-stamp text-bone font-mono text-xs font-bold tracking-[0.18em] uppercase hover:bg-stampDark transition-colors disabled:opacity-50 inline-flex items-center justify-center gap-2"
+                className="btn-fluid w-full py-3.5 bg-stamp text-bone font-mono text-xs font-bold tracking-[0.16em] uppercase hover:bg-stampDark disabled:opacity-50 inline-flex items-center justify-center gap-2"
               >
-                <Lock className="w-3.5 h-3.5" />
+                <Instagram className="w-4 h-4" />
                 {processing
-                  ? "SEALING ORDER..."
+                  ? "GENERATING 5-LETTER CODE..."
                   : belowMin
                   ? `MIN ORDER ₹${MIN_ORDER_AMOUNT}`
-                  : `SEAL THE ORDER — ₹${total}`}
+                  : "PROCEED TO PAYMENT (IG DM)"}
               </button>
-
-              <p className="font-mono text-[9px] tracking-[0.12em] text-muted text-center uppercase">
-                UPI · GPAY · PHONEPE · CARDS · EMAILJS AUTO-RECEIPT READY
-              </p>
             </div>
           </div>
         </form>

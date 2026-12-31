@@ -200,16 +200,16 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* MANIFESTO BAR */}
+      {/* QUALITY STATEMENT BAR */}
       <section className="border-b border-wire bg-bone text-ink">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 grid grid-cols-1 md:grid-cols-12 gap-6 items-center">
-          <div className="md:col-span-3 font-mono text-[10px] tracking-[0.22em] uppercase text-ink/60">
-            // THE MANIFESTO
-          </div>
-          <p className="md:col-span-9 font-display text-2xl sm:text-4xl leading-[1.05] tracking-wide uppercase">
-            NO &ldquo;BUY 2 GET 1 FREE&rdquo; GARBAGE.{" "}
-            <span className="text-stamp">NO MASS-PRODUCED FILLER.</span> JUST
-            SEALED, TACTILE FRAMES WORTH KEEPING.
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-3">
+          <p className="font-display text-3xl sm:text-5xl lg:text-[3.5rem] leading-[0.98] tracking-wide uppercase">
+            YOUR WALLS DESERVE BETTER.{" "}
+            <span className="text-stamp">BUILT TO STAY, NOT CURL.</span>
+          </p>
+          <p className="font-mono text-[11px] sm:text-xs tracking-[0.14em] uppercase text-ink/75 max-w-2xl">
+            Thick matte stock. Deep, crisp ink. Cut clean and sealed by hand —
+            Polaroids and posters that actually feel worth putting up.
           </p>
         </div>
       </section>

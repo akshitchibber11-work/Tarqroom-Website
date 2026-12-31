@@ -10,6 +10,10 @@ import {
   Lock,
   Trash2,
   RefreshCw,
+  Copy,
+  Sparkles,
+  ExternalLink,
+  Search,
 } from "lucide-react";
 import {
   ADMIN_EMAILS,
@@ -78,6 +82,8 @@ export default function AdminPage() {
 
   const [tab, setTab] = React.useState<Tab>("orders");
   const [loading, setLoading] = React.useState(false);
+  const [orderSearch, setOrderSearch] = React.useState("");
+  const [orderFilter, setOrderFilter] = React.useState<"all" | DbOrder["payment_status"]>("all");
 
   const [orders, setOrders] = React.useState<DbOrder[]>([]);
   const [products, setProducts] = React.useState<DbProduct[]>([]);
@@ -146,8 +152,8 @@ export default function AdminPage() {
   // Gate 2: Not signed in
   if (!user) {
     return (
-      <div className="max-w-lg mx-auto px-4 sm:px-6 py-24 text-center space-y-6">
-        <div className="border border-wire bg-surface p-8 sm:p-12 space-y-5">
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-20 sm:py-24 text-center space-y-6">
+        <div className="border border-wire bg-surface p-7 sm:p-12 space-y-5">
           <Lock className="w-8 h-8 text-stamp mx-auto" />
           <span className="stamp-solid">RESTRICTED</span>
           <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase">
@@ -171,8 +177,8 @@ export default function AdminPage() {
   // Gate 3: Signed in, NOT an authorized founder email
   if (!isAdmin) {
     return (
-      <div className="max-w-lg mx-auto px-4 sm:px-6 py-24 text-center space-y-6">
-        <div className="border border-stamp bg-surface p-8 sm:p-12 space-y-5">
+      <div className="max-w-lg mx-auto px-4 sm:px-6 py-20 sm:py-24 text-center space-y-6">
+        <div className="border border-stamp bg-surface p-7 sm:p-12 space-y-5">
           <ShieldAlert className="w-9 h-9 text-stamp mx-auto" />
           <span className="stamp-solid">ACCESS DENIED</span>
           <h1 className="font-display text-4xl tracking-wide uppercase">
@@ -194,6 +200,15 @@ export default function AdminPage() {
     );
   }
 
+  const copyText = async (text: string, label: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify(`COPIED ${label}`, "stamp");
+    } catch {
+      notify("COPY FAILED — SELECT MANUALLY");
+    }
+  };
+
   const updateOrderField = async (
     orderId: string,
     patch: Partial<Pick<DbOrder, "payment_status" | "fulfillment_status">>
@@ -209,6 +224,10 @@ export default function AdminPage() {
       prev.map((o) => (o.id === orderId ? { ...o, ...patch } : o))
     );
     notify("ORDER UPDATED IN SUPABASE", "stamp");
+  };
+
+  const handleXpPlaceholder = (orderCode: string) => {
+    notify(`XP AWARD FOR ${orderCode} (PLACEHOLDER — NEXT STEP)`, "stamp");
   };
 
   const handlePublish = async (e: React.FormEvent) => {
@@ -237,9 +256,7 @@ export default function AdminPage() {
         .from(SUPABASE_DESIGNS_BUCKET)
         .upload(storagePath, file, { upsert: true });
 
-      if (uploadErr) {
-        throw new Error(uploadErr.message);
-      }
+      if (uploadErr) throw new Error(uploadErr.message);
 
       const { data: pub } = sb.storage
         .from(SUPABASE_DESIGNS_BUCKET)
@@ -258,9 +275,7 @@ export default function AdminPage() {
         is_active: true,
       });
 
-      if (insertErr) {
-        throw new Error(insertErr.message);
-      }
+      if (insertErr) throw new Error(insertErr.message);
 
       notify(`PUBLISHED: ${title.toUpperCase()}`, "stamp");
       setTitle("");
@@ -348,53 +363,77 @@ export default function AdminPage() {
     notify(`CREATED CODE: ${cleaned}`, "stamp");
   };
 
+  const filteredOrders = orders.filter((o) => {
+    const matchStatus = orderFilter === "all" || o.payment_status === orderFilter;
+    const q = orderSearch.trim().toLowerCase();
+    const matchQuery =
+      !q ||
+      o.order_code.toLowerCase().includes(q) ||
+      o.customer_name.toLowerCase().includes(q) ||
+      o.customer_email.toLowerCase().includes(q) ||
+      o.ig_handle.toLowerCase().includes(q) ||
+      o.address.toLowerCase().includes(q);
+    return matchStatus && matchQuery;
+  });
+
   const revenuePaid = orders
     .filter((o) => o.payment_status === "paid")
     .reduce((s, o) => s + o.total_amount, 0);
   const pendingVerify = orders.filter(
     (o) => o.payment_status === "pending_verification"
   ).length;
+  const toPrint = orders.filter(
+    (o) => o.payment_status === "paid" && o.fulfillment_status === "queued"
+  ).length;
+  const liveProducts = products.filter((p) => p.is_active).length;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-8">
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 pb-6 border-b border-wire">
-        <div>
-          <span className="stamp-solid mb-2">
-            LIVE SUPABASE · {user.email}
-          </span>
-          <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
-            FOUNDER CONSOLE
-          </h1>
-          <p className="text-xs font-mono text-muted mt-2">
-            ENFORCED BY POSTGRES RLS (`is_tarqroom_admin()`). CHANGES GO LIVE IMMEDIATELY.
-          </p>
-        </div>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8 sm:py-14 space-y-6 sm:space-y-8">
+      {/* Header + Mobile-first KPI Grid */}
+      <div className="space-y-5 pb-6 border-b border-wire">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <span className="stamp-solid mb-2">LIVE · {user.email}</span>
+            <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+              FOUNDER CONSOLE
+            </h1>
+            <p className="text-[11px] font-mono text-muted mt-2">
+              RLS-LOCKED TO FOUNDER EMAILS. CHANGES SYNC LIVE TO SUPABASE.
+            </p>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3 font-mono">
-          <div className="border border-wire bg-surface px-4 py-2.5">
-            <div className="text-[9px] text-muted uppercase">PAID REV</div>
-            <div className="text-base text-bone font-bold">₹{revenuePaid}</div>
-          </div>
-          <div className="border border-wire bg-surface px-4 py-2.5">
-            <div className="text-[9px] text-muted uppercase">PENDING</div>
-            <div className="text-base text-stamp font-bold">{pendingVerify}</div>
-          </div>
-          <div className="border border-wire bg-surface px-4 py-2.5">
-            <div className="text-[9px] text-muted uppercase">PRODUCTS</div>
-            <div className="text-base text-bone font-bold">{products.length}</div>
-          </div>
           <button
             onClick={loadAll}
-            className="border border-wire bg-surface p-3 hover:border-bone text-bone"
+            className="border border-wire bg-surface p-3 hover:border-bone text-bone shrink-0"
             title="Refresh live data"
+            aria-label="Refresh live data"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
+
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 font-mono">
+          <div className="border border-wire bg-surface px-3.5 py-3">
+            <div className="text-[9px] text-muted uppercase">PAID REV</div>
+            <div className="text-xl text-bone font-bold mt-0.5">₹{revenuePaid}</div>
+          </div>
+          <div className="border border-wire bg-surface px-3.5 py-3">
+            <div className="text-[9px] text-muted uppercase">TO VERIFY</div>
+            <div className="text-xl text-stamp font-bold mt-0.5">{pendingVerify}</div>
+          </div>
+          <div className="border border-wire bg-surface px-3.5 py-3">
+            <div className="text-[9px] text-muted uppercase">TO PRINT</div>
+            <div className="text-xl text-bone font-bold mt-0.5">{toPrint}</div>
+          </div>
+          <div className="border border-wire bg-surface px-3.5 py-3">
+            <div className="text-[9px] text-muted uppercase">LIVE SKUS</div>
+            <div className="text-xl text-bone font-bold mt-0.5">{liveProducts}</div>
+          </div>
+        </div>
       </div>
 
-      {/* Tabs */}
-      <div className="flex flex-wrap gap-2">
+      {/* Scrollable mobile-safe tabs */}
+      <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
         {[
           { id: "orders" as Tab, label: `ORDERS (${orders.length})`, icon: Package },
           { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
@@ -407,7 +446,7 @@ export default function AdminPage() {
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`px-4 py-2.5 font-mono text-[10px] tracking-[0.16em] uppercase border inline-flex items-center gap-2 transition-colors ${
+              className={`shrink-0 px-3.5 sm:px-4 py-2.5 font-mono text-[10px] tracking-[0.15em] uppercase border inline-flex items-center gap-2 transition-colors ${
                 active
                   ? "bg-stamp text-bone border-stamp"
                   : "bg-surface text-bone/80 border-wire hover:border-bone"
@@ -421,87 +460,278 @@ export default function AdminPage() {
 
       {/* ORDERS TAB */}
       {tab === "orders" && (
-        <div className="border border-wire bg-surface overflow-x-auto">
-          {orders.length === 0 ? (
-            <div className="py-16 text-center font-mono text-xs text-muted">
-              NO ORDERS IN SUPABASE YET.
+        <div className="space-y-4">
+          {/* Search + Status Filter */}
+          <div className="flex flex-col sm:flex-row gap-2.5">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={orderSearch}
+                onChange={(e) => setOrderSearch(e.target.value)}
+                placeholder="Search #TRQ code, name, IG, or hostel..."
+                className="w-full bg-surface border border-wire pl-9 pr-3 py-2 font-mono text-[11px] text-bone placeholder:text-muted/70 focus:outline-none focus:border-bone"
+              />
+            </div>
+            <select
+              value={orderFilter}
+              onChange={(e) =>
+                setOrderFilter(e.target.value as "all" | DbOrder["payment_status"])
+              }
+              className="bg-surface border border-wire px-3 py-2 font-mono text-[10px] uppercase text-bone focus:outline-none focus:border-bone"
+            >
+              <option value="all">ALL PAYMENTS</option>
+              <option value="pending_verification">PENDING VERIFICATION</option>
+              <option value="paid">PAID</option>
+              <option value="cancelled">CANCELLED</option>
+            </select>
+          </div>
+
+          {filteredOrders.length === 0 ? (
+            <div className="border border-wire bg-surface py-16 text-center font-mono text-xs text-muted">
+              NO ORDERS MATCHING THIS VIEW.
             </div>
           ) : (
-            <table className="w-full text-left font-mono text-[11px] min-w-[820px]">
-              <thead className="border-b border-wire text-muted uppercase text-[10px] bg-ink">
-                <tr>
-                  <th className="px-4 py-3">CODE</th>
-                  <th className="px-4 py-3">CUSTOMER</th>
-                  <th className="px-4 py-3">ITEMS</th>
-                  <th className="px-4 py-3">TOTAL</th>
-                  <th className="px-4 py-3">PAYMENT</th>
-                  <th className="px-4 py-3">FULFILLMENT</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-wire">
-                {orders.map((o) => (
-                  <tr key={o.id} className="hover:bg-concrete/30">
-                    <td className="px-4 py-3.5 align-top">
-                      <div className="text-bone font-bold">{o.order_code}</div>
-                      <div className="text-[9px] text-muted">
-                        {new Date(o.created_at).toLocaleString("en-IN")}
+            <>
+              {/* Mobile stacked cards */}
+              <div className="md:hidden space-y-3">
+                {filteredOrders.map((o) => (
+                  <div
+                    key={o.id}
+                    className="border border-wire bg-surface p-4 space-y-3 font-mono text-[11px]"
+                  >
+                    <div className="flex items-start justify-between gap-2 pb-2.5 border-b border-wire">
+                      <div>
+                        <div className="text-sm text-bone font-bold">{o.order_code}</div>
+                        <div className="text-[9px] text-muted">
+                          {new Date(o.created_at).toLocaleString("en-IN")}
+                        </div>
                       </div>
-                    </td>
-                    <td className="px-4 py-3.5 align-top">
-                      <div className="text-bone">{o.customer_name}</div>
+                      <div className="text-base text-stamp font-bold">₹{o.total_amount}</div>
+                    </div>
+
+                    <div className="space-y-0.5">
+                      <div className="text-bone font-bold">{o.customer_name}</div>
                       <div className="text-[10px] text-muted">{o.customer_email}</div>
                       {o.ig_handle && (
-                        <div className="text-[10px] text-stamp">@{o.ig_handle.replace(/^@/, "")}</div>
+                        <a
+                          href={`https://instagram.com/${o.ig_handle.replace(/^@/, "")}`}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-[10px] text-stamp inline-flex items-center gap-1"
+                        >
+                          @{o.ig_handle.replace(/^@/, "")} <ExternalLink className="w-2.5 h-2.5" />
+                        </a>
                       )}
-                      <div className="text-[10px] text-bone/70 mt-1 max-w-[200px]">{o.address}</div>
-                    </td>
-                    <td className="px-4 py-3.5 align-top max-w-xs space-y-1">
+                      <div className="text-[10px] text-bone/80 pt-1">{o.address}</div>
+                    </div>
+
+                    <div className="bg-ink border border-wire/70 p-2.5 space-y-1">
                       {(o.order_items ?? []).map((it) => (
-                        <div key={it.id} className="text-[10px] text-bone/85">
+                        <div key={it.id} className="text-[10px] text-bone/90">
                           {it.title_snapshot} ({it.variant}) × {it.quantity}
                         </div>
                       ))}
                       {o.note && (
                         <div className="text-[9px] text-kraft pt-1">NOTE: {o.note}</div>
                       )}
-                    </td>
-                    <td className="px-4 py-3.5 align-top text-bone font-bold">
-                      ₹{o.total_amount}
-                    </td>
-                    <td className="px-4 py-3.5 align-top">
-                      <select
-                        value={o.payment_status}
-                        onChange={(e) =>
-                          updateOrderField(o.id, {
-                            payment_status: e.target.value as DbOrder["payment_status"],
-                          })
+                    </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateOrderField(o.id, {
+                              payment_status:
+                                o.payment_status === "paid"
+                                  ? "pending_verification"
+                                  : "paid",
+                            })
+                          }
+                          className={`py-2 px-2.5 border text-[10px] font-bold uppercase flex items-center justify-between transition-colors ${
+                            o.payment_status === "paid"
+                              ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                              : "border-stamp/70 bg-stamp/10 text-stamp"
+                          }`}
+                        >
+                          <span>{o.payment_status === "paid" ? "PAID" : "UNPAID"}</span>
+                          <span
+                            className={`w-7 h-3.5 rounded-full relative inline-flex items-center transition-colors ${
+                              o.payment_status === "paid" ? "bg-emerald-500" : "bg-wire"
+                            }`}
+                          >
+                            <span
+                              className={`w-2.5 h-2.5 rounded-full bg-bone transition-transform ${
+                                o.payment_status === "paid" ? "translate-x-4" : "translate-x-0.5"
+                              }`}
+                            />
+                          </span>
+                        </button>
+                        <select
+                          value={o.fulfillment_status}
+                          onChange={(e) =>
+                            updateOrderField(o.id, {
+                              fulfillment_status: e.target.value as DbOrder["fulfillment_status"],
+                            })
+                          }
+                          className="bg-ink border border-wire px-2 py-2 text-[10px] text-bone uppercase"
+                        >
+                          <option value="queued">queued</option>
+                          <option value="printed">printed</option>
+                          <option value="handed_over">handed_over</option>
+                        </select>
+                      </div>
+
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() =>
+                          copyText(
+                            `${o.order_code} | ${o.customer_name} | ₹${o.total_amount} | ${o.address}`,
+                            o.order_code
+                          )
                         }
-                        className="bg-ink border border-wire px-2 py-1.5 text-[10px] text-bone uppercase"
+                        className="flex-1 py-2 border border-wire text-bone text-[10px] uppercase inline-flex items-center justify-center gap-1"
                       >
-                        <option value="pending_verification">pending_verification</option>
-                        <option value="paid">paid</option>
-                        <option value="cancelled">cancelled</option>
-                      </select>
-                    </td>
-                    <td className="px-4 py-3.5 align-top">
-                      <select
-                        value={o.fulfillment_status}
-                        onChange={(e) =>
-                          updateOrderField(o.id, {
-                            fulfillment_status: e.target.value as DbOrder["fulfillment_status"],
-                          })
-                        }
-                        className="bg-ink border border-wire px-2 py-1.5 text-[10px] text-bone uppercase"
+                        <Copy className="w-3 h-3" /> COPY
+                      </button>
+                      <button
+                        onClick={() => handleXpPlaceholder(o.order_code)}
+                        className="flex-1 py-2 border border-stamp/60 text-stamp text-[10px] uppercase inline-flex items-center justify-center gap-1"
                       >
-                        <option value="queued">queued</option>
-                        <option value="printed">printed</option>
-                        <option value="handed_over">handed_over</option>
-                      </select>
-                    </td>
-                  </tr>
+                        <Sparkles className="w-3 h-3" /> AWARD XP
+                      </button>
+                    </div>
+                  </div>
                 ))}
-              </tbody>
-            </table>
+              </div>
+
+              {/* Desktop full table */}
+              <div className="hidden md:block border border-wire bg-surface overflow-x-auto">
+                <table className="w-full text-left font-mono text-[11px] min-w-[880px]">
+                  <thead className="border-b border-wire text-muted uppercase text-[10px] bg-ink">
+                    <tr>
+                      <th className="px-4 py-3">CODE</th>
+                      <th className="px-4 py-3">CUSTOMER</th>
+                      <th className="px-4 py-3">ITEMS</th>
+                      <th className="px-4 py-3">TOTAL</th>
+                      <th className="px-4 py-3">PAYMENT</th>
+                      <th className="px-4 py-3">FULFILLMENT</th>
+                      <th className="px-4 py-3 text-right">ACTIONS</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-wire">
+                    {filteredOrders.map((o) => (
+                      <tr key={o.id} className="hover:bg-concrete/30">
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-bone font-bold">{o.order_code}</div>
+                          <div className="text-[9px] text-muted">
+                            {new Date(o.created_at).toLocaleString("en-IN")}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <div className="text-bone">{o.customer_name}</div>
+                          <div className="text-[10px] text-muted">{o.customer_email}</div>
+                          {o.ig_handle && (
+                            <a
+                              href={`https://instagram.com/${o.ig_handle.replace(/^@/, "")}`}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] text-stamp inline-flex items-center gap-1 hover:underline"
+                            >
+                              @{o.ig_handle.replace(/^@/, "")}
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                          <div className="text-[10px] text-bone/70 mt-1 max-w-[200px]">
+                            {o.address}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3.5 align-top max-w-xs space-y-1">
+                          {(o.order_items ?? []).map((it) => (
+                            <div key={it.id} className="text-[10px] text-bone/85">
+                              {it.title_snapshot} ({it.variant}) × {it.quantity}
+                            </div>
+                          ))}
+                          {o.note && (
+                            <div className="text-[9px] text-kraft pt-1">NOTE: {o.note}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-bone font-bold">
+                          ₹{o.total_amount}
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateOrderField(o.id, {
+                                payment_status:
+                                  o.payment_status === "paid"
+                                    ? "pending_verification"
+                                    : "paid",
+                              })
+                            }
+                            className={`px-2.5 py-1.5 border text-[10px] font-bold uppercase inline-flex items-center gap-2 transition-colors ${
+                              o.payment_status === "paid"
+                                ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                                : "border-stamp/70 bg-stamp/10 text-stamp"
+                            }`}
+                            title="Toggle payment verified / pending (RLS admin-only)"
+                          >
+                            <span>{o.payment_status === "paid" ? "PAID" : "PENDING"}</span>
+                            <span
+                              className={`w-7 h-3.5 rounded-full relative inline-flex items-center transition-colors ${
+                                o.payment_status === "paid" ? "bg-emerald-500" : "bg-wire"
+                              }`}
+                            >
+                              <span
+                                className={`w-2.5 h-2.5 rounded-full bg-bone transition-transform ${
+                                  o.payment_status === "paid" ? "translate-x-4" : "translate-x-0.5"
+                                }`}
+                              />
+                            </span>
+                          </button>
+                        </td>
+                        <td className="px-4 py-3.5 align-top">
+                          <select
+                            value={o.fulfillment_status}
+                            onChange={(e) =>
+                              updateOrderField(o.id, {
+                                fulfillment_status: e.target.value as DbOrder["fulfillment_status"],
+                              })
+                            }
+                            className="bg-ink border border-wire px-2 py-1.5 text-[10px] text-bone uppercase"
+                          >
+                            <option value="queued">queued</option>
+                            <option value="printed">printed</option>
+                            <option value="handed_over">handed_over</option>
+                          </select>
+                        </td>
+                        <td className="px-4 py-3.5 align-top text-right whitespace-nowrap space-x-1.5">
+                          <button
+                            onClick={() =>
+                              copyText(
+                                `${o.order_code} | ${o.customer_name} | ₹${o.total_amount} | ${o.address}`,
+                                o.order_code
+                              )
+                            }
+                            className="p-1.5 border border-wire text-bone hover:border-bone"
+                            title="Copy order summary"
+                          >
+                            <Copy className="w-3 h-3" />
+                          </button>
+                          <button
+                            onClick={() => handleXpPlaceholder(o.order_code)}
+                            className="px-2 py-1.5 border border-stamp/60 text-stamp hover:bg-stamp hover:text-bone text-[9px] uppercase inline-flex items-center gap-1 transition-colors"
+                            title="Award XP (placeholder — ready for next step)"
+                          >
+                            <Sparkles className="w-3 h-3" /> XP
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </div>
       )}
@@ -510,7 +740,7 @@ export default function AdminPage() {
       {tab === "upload" && (
         <form
           onSubmit={handlePublish}
-          className="grid grid-cols-1 lg:grid-cols-12 gap-8 border border-wire bg-surface p-6 sm:p-8"
+          className="grid grid-cols-1 lg:grid-cols-12 gap-6 sm:gap-8 border border-wire bg-surface p-5 sm:p-8"
         >
           <div className="lg:col-span-5">
             <label className="block border border-dashed border-wire hover:border-stamp p-6 text-center cursor-pointer transition-colors">
@@ -537,10 +767,10 @@ export default function AdminPage() {
                   </div>
                 </div>
               ) : (
-                <div className="py-12 space-y-2">
+                <div className="py-10 sm:py-12 space-y-2">
                   <Upload className="w-7 h-7 text-stamp mx-auto" />
                   <div className="font-mono text-xs text-bone">
-                    UPLOAD TO SUPABASE STORAGE
+                    TAP TO UPLOAD DESIGN
                   </div>
                   <div className="font-mono text-[10px] text-muted">
                     BUCKET: {SUPABASE_DESIGNS_BUCKET}
@@ -660,7 +890,7 @@ export default function AdminPage() {
             <button
               type="submit"
               disabled={uploading}
-              className="btn-fluid bg-stamp text-bone px-8 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase hover:bg-stampDark disabled:opacity-60"
+              className="btn-fluid w-full sm:w-auto bg-stamp text-bone px-8 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase hover:bg-stampDark disabled:opacity-60"
             >
               {uploading ? "UPLOADING TO SUPABASE..." : "PUBLISH TO LIVE CATALOG"}
             </button>
@@ -670,83 +900,155 @@ export default function AdminPage() {
 
       {/* CATALOG TAB */}
       {tab === "catalog" && (
-        <div className="border border-wire bg-surface overflow-x-auto">
-          <table className="w-full text-left font-mono text-[11px] min-w-[740px]">
-            <thead className="border-b border-wire text-muted uppercase text-[10px] bg-ink">
-              <tr>
-                <th className="px-4 py-3">PREVIEW</th>
-                <th className="px-4 py-3">TITLE</th>
-                <th className="px-4 py-3">CATEGORY</th>
-                <th className="px-4 py-3">PRICE</th>
-                <th className="px-4 py-3">STOCK</th>
-                <th className="px-4 py-3">ACTIVE</th>
-                <th className="px-4 py-3 text-right">DEL</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-wire">
-              {products.map((p) => (
-                <tr key={p.id} className="hover:bg-concrete/30">
-                  <td className="px-4 py-2.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={p.image_url}
-                      alt={p.title}
-                      className="w-10 h-12 object-cover bg-concrete border border-wire"
-                    />
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <div className="text-bone font-bold">{p.title}</div>
-                    <div className="text-[9px] text-muted">{p.slug}</div>
-                  </td>
-                  <td className="px-4 py-2.5 uppercase text-muted">{p.category}</td>
-                  <td className="px-4 py-2.5 text-bone">₹{p.price}</td>
-                  <td className="px-4 py-2.5 space-x-1.5 whitespace-nowrap">
-                    <button
-                      onClick={() => adjustStock(p, -1)}
-                      className="px-2 py-0.5 border border-wire hover:border-stamp"
-                    >
-                      −
-                    </button>
-                    <span className="inline-block w-7 text-center text-bone">
-                      {p.stock_qty ?? "∞"}
-                    </span>
-                    <button
-                      onClick={() => adjustStock(p, 1)}
-                      className="px-2 py-0.5 border border-wire hover:border-bone"
-                    >
-                      +
-                    </button>
-                  </td>
-                  <td className="px-4 py-2.5">
-                    <button
-                      onClick={() => toggleActive(p)}
-                      className={p.is_active ? "stamp-solid" : "stamp-badge border-muted text-muted"}
-                    >
-                      {p.is_active ? "LIVE" : "HIDDEN"}
-                    </button>
-                  </td>
-                  <td className="px-4 py-2.5 text-right">
+        <>
+          {/* Mobile cards */}
+          <div className="md:hidden space-y-3">
+            {products.map((p) => (
+              <div
+                key={p.id}
+                className="border border-wire bg-surface p-3.5 flex gap-3 font-mono text-[11px]"
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={p.image_url}
+                  alt={p.title}
+                  className="w-16 h-20 object-cover bg-concrete border border-wire shrink-0"
+                />
+                <div className="flex-1 min-w-0 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-bone font-bold truncate">{p.title}</div>
+                      <div className="text-[9px] text-muted uppercase">
+                        {p.category} · ₹{p.price} · +{p.xp_reward} XP
+                      </div>
+                    </div>
                     <button
                       onClick={() => deleteProduct(p)}
-                      className="text-muted hover:text-stamp p-1"
+                      className="text-muted hover:text-stamp p-1 shrink-0"
                       aria-label={`Delete ${p.title}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </td>
+                  </div>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        onClick={() => adjustStock(p, -1)}
+                        className="px-2 py-0.5 border border-wire"
+                      >
+                        −
+                      </button>
+                      <span className="w-6 text-center text-bone">
+                        {p.stock_qty ?? "∞"}
+                      </span>
+                      <button
+                        onClick={() => adjustStock(p, 1)}
+                        className="px-2 py-0.5 border border-wire"
+                      >
+                        +
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => toggleActive(p)}
+                      className={
+                        p.is_active
+                          ? "stamp-solid"
+                          : "stamp-badge border-muted text-muted"
+                      }
+                    >
+                      {p.is_active ? "LIVE" : "HIDDEN"}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {/* Desktop table */}
+          <div className="hidden md:block border border-wire bg-surface overflow-x-auto">
+            <table className="w-full text-left font-mono text-[11px] min-w-[740px]">
+              <thead className="border-b border-wire text-muted uppercase text-[10px] bg-ink">
+                <tr>
+                  <th className="px-4 py-3">PREVIEW</th>
+                  <th className="px-4 py-3">TITLE</th>
+                  <th className="px-4 py-3">CATEGORY</th>
+                  <th className="px-4 py-3">PRICE</th>
+                  <th className="px-4 py-3">XP</th>
+                  <th className="px-4 py-3">STOCK</th>
+                  <th className="px-4 py-3">ACTIVE</th>
+                  <th className="px-4 py-3 text-right">DEL</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-wire">
+                {products.map((p) => (
+                  <tr key={p.id} className="hover:bg-concrete/30">
+                    <td className="px-4 py-2.5">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={p.image_url}
+                        alt={p.title}
+                        className="w-10 h-12 object-cover bg-concrete border border-wire"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="text-bone font-bold">{p.title}</div>
+                      <div className="text-[9px] text-muted">{p.slug}</div>
+                    </td>
+                    <td className="px-4 py-2.5 uppercase text-muted">{p.category}</td>
+                    <td className="px-4 py-2.5 text-bone">₹{p.price}</td>
+                    <td className="px-4 py-2.5 text-stamp">+{p.xp_reward}</td>
+                    <td className="px-4 py-2.5 space-x-1.5 whitespace-nowrap">
+                      <button
+                        onClick={() => adjustStock(p, -1)}
+                        className="px-2 py-0.5 border border-wire hover:border-stamp"
+                      >
+                        −
+                      </button>
+                      <span className="inline-block w-7 text-center text-bone">
+                        {p.stock_qty ?? "∞"}
+                      </span>
+                      <button
+                        onClick={() => adjustStock(p, 1)}
+                        className="px-2 py-0.5 border border-wire hover:border-bone"
+                      >
+                        +
+                      </button>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <button
+                        onClick={() => toggleActive(p)}
+                        className={
+                          p.is_active
+                            ? "stamp-solid"
+                            : "stamp-badge border-muted text-muted"
+                        }
+                      >
+                        {p.is_active ? "LIVE" : "HIDDEN"}
+                      </button>
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        onClick={() => deleteProduct(p)}
+                        className="text-muted hover:text-stamp p-1"
+                        aria-label={`Delete ${p.title}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       {/* CLAIM CODES TAB */}
       {tab === "codes" && (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <form
             onSubmit={createClaimCode}
-            className="border border-wire bg-surface p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+            className="border border-wire bg-surface p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
           >
             <div className="sm:col-span-3">
               <label className="block font-mono text-[9px] text-muted uppercase mb-1">
@@ -785,14 +1087,14 @@ export default function AdminPage() {
             </div>
             <button
               type="submit"
-              className="sm:col-span-2 bg-stamp text-bone py-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase hover:bg-stampDark"
+              className="sm:col-span-2 bg-stamp text-bone py-2.5 sm:py-2 font-mono text-[10px] font-bold tracking-[0.16em] uppercase hover:bg-stampDark"
             >
               ADD CODE
             </button>
           </form>
 
           <div className="border border-wire bg-surface overflow-x-auto">
-            <table className="w-full text-left font-mono text-[11px]">
+            <table className="w-full text-left font-mono text-[11px] min-w-[480px]">
               <thead className="border-b border-wire text-muted uppercase text-[10px] bg-ink">
                 <tr>
                   <th className="px-4 py-3">CODE</th>
@@ -811,11 +1113,24 @@ export default function AdminPage() {
                 ) : (
                   codes.map((c) => (
                     <tr key={c.code}>
-                      <td className="px-4 py-3 text-bone font-bold">{c.code}</td>
+                      <td className="px-4 py-3 text-bone font-bold whitespace-nowrap">
+                        <button
+                          onClick={() => copyText(c.code, c.code)}
+                          className="inline-flex items-center gap-1.5 hover:text-stamp"
+                        >
+                          {c.code} <Copy className="w-3 h-3 opacity-60" />
+                        </button>
+                      </td>
                       <td className="px-4 py-3 text-stamp">+{c.xp_reward}</td>
                       <td className="px-4 py-3 text-muted">{c.perk_text}</td>
                       <td className="px-4 py-3 text-right">
-                        <span className={c.is_claimed ? "stamp-badge border-muted text-muted" : "stamp-solid"}>
+                        <span
+                          className={
+                            c.is_claimed
+                              ? "stamp-badge border-muted text-muted"
+                              : "stamp-solid"
+                          }
+                        >
                           {c.is_claimed ? "CLAIMED" : "UNUSED"}
                         </span>
                       </td>

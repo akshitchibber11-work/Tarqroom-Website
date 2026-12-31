@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Instagram } from "lucide-react";
 import { sendAutomatedEmail } from "@/lib/emailjs";
 import { useStore } from "./StoreProvider";
 
@@ -60,7 +60,15 @@ export function Footer() {
             </button>
           </form>
           <p className="font-mono text-[10px] tracking-[0.12em] text-muted">
-            THE REGISTRY · EARLY ACCESS BEFORE ISSUES CLOSE.
+            PAYMENTS &amp; HANDOVER CONFIRMED VIA{" "}
+            <a
+              href="https://instagram.com/tarqroom"
+              target="_blank"
+              rel="noreferrer"
+              className="text-bone hover:text-stamp inline-flex items-center gap-1 underline underline-offset-2"
+            >
+              <Instagram className="w-3 h-3" /> @TARQROOM
+            </a>
           </p>
         </div>
 

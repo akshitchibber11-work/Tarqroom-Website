@@ -270,19 +270,24 @@ body {
   transform: rotateY(180deg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .animate-marquee,
-  .animate-spin-slow,
-  .animate-float-a,
-  .animate-float-b,
-  .animate-float-c {
-    animation: none;
+/* Mobile-safe GPU marquee track */
+.marquee-track {
+  display: flex;
+  width: max-content;
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  will-change: transform;
+  transform: translate3d(0, 0, 0);
+  animation: marqueeScroll 24s linear infinite;
+}
+
+@keyframes marqueeScroll {
+  0% {
+    transform: translate3d(0%, 0, 0);
   }
-  .hero-enter,
-  .reveal-block {
-    opacity: 1;
-    transform: none;
-    transition: none;
-    animation: none;
+  100% {
+    transform: translate3d(-50%, 0, 0);
   }
 }
+
+/* Keep animations running smoothly on mobile devices (battery saver / reduced motion safe) */

@@ -27,8 +27,8 @@ const config: Config = {
       },
       keyframes: {
         marquee: {
-          "0%": { transform: "translateX(0%)" },
-          "100%": { transform: "translateX(-50%)" },
+          "0%": { transform: "translate3d(0, 0, 0)" },
+          "100%": { transform: "translate3d(-50%, 0, 0)" },
         },
         fadeUp: {
           "0%": { opacity: "0", transform: "translateY(14px)" },
@@ -36,7 +36,7 @@ const config: Config = {
         },
       },
       animation: {
-        marquee: "marquee 28s linear infinite",
+        marquee: "marquee 24s linear infinite",
         fadeUp: "fadeUp 0.5s ease-out forwards",
       },
     },
