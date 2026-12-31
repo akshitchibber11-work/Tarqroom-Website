@@ -6,7 +6,7 @@ import { usePathname } from "next/navigation";
 import {
   ShoppingBag,
   User,
-  MoreVertical,
+  Menu,
   X,
   Instagram,
   Package,
@@ -36,7 +36,8 @@ export function Navbar() {
     : BASE_NAV_LINKS;
 
   return (
-    <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
+    <>
+      <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
       {/* Raw marquee strip (GPU-accelerated for smooth mobile + desktop) */}
       <div className="bg-bone text-ink overflow-hidden py-1.5 border-b border-ink">
         <div className="marquee-track font-mono text-[10px] sm:text-[11px] tracking-[0.2em] uppercase font-medium">
@@ -149,37 +150,39 @@ export function Navbar() {
               {cartCount}
             </span>
           </button>
-
-          <button
-            onClick={() => setMobileOpen((v) => !v)}
-            className="md:hidden p-2 border border-wire text-bone hover:border-stamp hover:text-stamp transition-colors"
-            aria-label="Open navigation menu"
-            title="Menu"
-          >
-            {mobileOpen ? (
-              <X className="w-4 h-4" />
-            ) : (
-              <MoreVertical className="w-4 h-4" />
-            )}
-          </button>
         </div>
       </div>
+    </header>
 
-      {/* Mobile 3-dots slide-in side drawer */}
+      {/* Mobile Menu button cleanly placed directly below the Cart button (never cramped) */}
+      <button
+        type="button"
+        onClick={() => setMobileOpen(true)}
+        className="md:hidden fixed top-[106px] right-4 z-40 inline-flex items-center gap-1.5 bg-ink/95 border border-wire text-bone px-3 py-2 shadow-xl hover:border-stamp hover:text-stamp active:scale-95 transition-all"
+        aria-label="Open navigation menu"
+        title="Menu"
+      >
+        <Menu className="w-4 h-4 text-stamp" />
+        <span className="font-mono text-[10px] font-bold tracking-[0.14em] uppercase">
+          MENU
+        </span>
+      </button>
+
+      {/* Full-screen Mobile Slide-in Side Drawer (rendered OUTSIDE header so backdrop-blur never traps fixed height!) */}
       {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-[95] flex justify-end">
+        <div className="md:hidden fixed inset-0 z-[100] h-[100dvh] w-screen flex justify-end">
           <div
-            className="flex-1 bg-black/75 backdrop-blur-[2px] backdrop-in"
+            className="flex-1 bg-black/80 backdrop-blur-[2px] backdrop-in"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="w-[78vw] max-w-xs bg-ink border-l border-wire h-full flex flex-col shadow-2xl drawer-in">
-            <div className="px-5 py-4 border-b border-wire flex items-center justify-between">
+          <aside className="w-[82vw] max-w-xs bg-ink border-l border-wire h-[100dvh] flex flex-col shadow-2xl drawer-in">
+            <div className="px-5 py-4 border-b border-wire flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/tarqroom-logo.png"
                   alt="TARQROOM"
-                  className="w-8 h-8 rounded-full object-contain"
+                  className="w-9 h-9 rounded-full object-contain"
                 />
                 <span className="font-display text-2xl tracking-wide text-bone leading-none">
                   TARQROOM
@@ -187,14 +190,14 @@ export function Navbar() {
               </div>
               <button
                 onClick={() => setMobileOpen(false)}
-                className="p-1.5 border border-wire text-bone hover:border-stamp hover:text-stamp"
+                className="p-2 border border-wire text-bone hover:border-stamp hover:text-stamp"
                 aria-label="Close navigation menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto px-5 py-4 space-y-1">
+            <nav className="flex-1 overflow-y-auto px-5 py-5 space-y-2">
               {[
                 { href: "/shop", label: "ARCHIVE", icon: Layers },
                 { href: "/studio", label: "BUILD ROLL", icon: Upload },
@@ -211,10 +214,10 @@ export function Navbar() {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`flex items-center gap-3 px-3 py-3 border-b border-wire/60 font-mono text-xs font-medium tracking-[0.16em] uppercase transition-colors ${
+                    className={`flex items-center gap-3.5 px-3.5 py-3.5 border font-mono text-xs font-bold tracking-[0.16em] uppercase transition-colors ${
                       active
-                        ? "text-stamp bg-stamp/10 border-stamp/40"
-                        : "text-bone hover:text-stamp"
+                        ? "text-stamp bg-stamp/10 border-stamp/50"
+                        : "text-bone border-wire/70 bg-surface/60 hover:text-stamp hover:border-stamp/50"
                     }`}
                   >
                     <Icon className="w-4 h-4 text-stamp shrink-0" />
@@ -224,15 +227,15 @@ export function Navbar() {
               })}
             </nav>
 
-            <div className="p-5 border-t border-wire space-y-2.5 bg-surface">
+            <div className="p-5 border-t border-wire space-y-2.5 bg-surface shrink-0">
               <button
                 onClick={() => {
                   setMobileOpen(false);
                   setAuthOpen(true);
                 }}
-                className="w-full py-2.5 border border-wire bg-ink text-bone font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2 hover:border-stamp hover:text-stamp"
+                className="w-full py-3 border border-wire bg-ink text-bone font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2 hover:border-stamp hover:text-stamp"
               >
-                <User className="w-3.5 h-3.5" />
+                <User className="w-4 h-4" />
                 {user
                   ? isAdmin
                     ? "ADMIN PROFILE"
@@ -244,7 +247,7 @@ export function Navbar() {
                 href="https://instagram.com/tarqroom"
                 target="_blank"
                 rel="noreferrer"
-                className="w-full py-2.5 bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2"
+                className="w-full py-3 bg-gradient-to-tr from-[#F58529] via-[#DD2A7B] to-[#8134AF] text-white font-mono text-[11px] font-bold tracking-[0.14em] uppercase flex items-center justify-center gap-2"
               >
                 <Instagram className="w-4 h-4" /> @TARQROOM
               </a>
@@ -252,6 +255,6 @@ export function Navbar() {
           </aside>
         </div>
       )}
-    </header>
+    </>
   );
 }
