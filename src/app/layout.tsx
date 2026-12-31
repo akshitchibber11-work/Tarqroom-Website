@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import "./globals.css";
 import { StoreProvider } from "@/components/StoreProvider";
 import { Navbar } from "@/components/Navbar";
@@ -43,6 +44,7 @@ export default function RootLayout({
           <CartDrawer />
           <AuthModal />
         </StoreProvider>
+        <Analytics />
       </body>
     </html>
   );
