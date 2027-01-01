@@ -167,7 +167,7 @@ export default function HomePage() {
               style={{ animationDelay: "380ms" }}
             >
               <Link
-                href="/shop?cat=polaroid-issues"
+                href="/shop"
                 className="btn-fluid bg-stamp text-bone px-7 py-3.5 font-mono text-xs font-bold tracking-[0.18em] uppercase inline-flex items-center gap-2.5 hover:bg-stampDark"
               >
                 SHOP ISSUE 01 <ArrowRight className="w-4 h-4" />
