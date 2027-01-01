@@ -82,7 +82,7 @@ export function ProductCard({ product }: { product: Product }) {
       className="group flex flex-col border border-wire bg-surface hover:border-bone transition-all duration-300 ease-out hover:-translate-y-1 hover:shadow-[0_18px_36px_rgba(0,0,0,0.45)]"
     >
       {/* Visual container */}
-      <div className="relative p-5 sm:p-6 bg-[#101010] border-b border-wire flex items-center justify-center aspect-[4/5] overflow-hidden">
+      <div className="relative p-3 sm:p-6 bg-[#101010] border-b border-wire flex items-center justify-center aspect-[4/5] overflow-hidden">
         {/* Yellow % discount ribbon */}
         {percentOff ? (
           <span className="absolute top-3 left-3 z-20 bg-[#FACC15] text-ink px-2.5 py-1 font-mono text-[10px] font-bold tracking-[0.12em] uppercase shadow-md">
@@ -115,10 +115,10 @@ export function ProductCard({ product }: { product: Product }) {
 
         <button
           onClick={handleQuickAdd}
-          className="btn-fluid absolute bottom-3 right-3 z-10 bg-ink/90 border border-wire text-bone px-2.5 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase flex items-center gap-1 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 hover:bg-stamp hover:border-stamp"
+          className="btn-fluid absolute bottom-2 right-2 sm:bottom-3 sm:right-3 z-10 bg-ink/90 border border-wire text-bone px-2 py-1 sm:px-2.5 sm:py-1.5 font-mono text-[9px] sm:text-[10px] tracking-[0.14em] uppercase flex items-center gap-1 opacity-100 sm:opacity-0 sm:translate-y-2 sm:group-hover:opacity-100 sm:group-hover:translate-y-0 hover:bg-stamp hover:border-stamp"
           aria-label={`Quick add ${product.title}`}
         >
-          <Plus className="w-3 h-3" /> ADD
+          <Plus className="w-2.5 h-2.5 sm:w-3 sm:h-3" /> ADD
         </button>
 
         {isPoster ? (
@@ -185,24 +185,24 @@ export function ProductCard({ product }: { product: Product }) {
       </div>
 
       {/* Info block */}
-      <div className="p-4 flex-1 flex flex-col justify-between gap-2.5">
+      <div className="p-2.5 sm:p-4 flex-1 flex flex-col justify-between gap-1.5 sm:gap-2.5">
         <div>
-          <div className="font-mono text-[9px] tracking-[0.16em] text-muted uppercase">
+          <div className="font-mono text-[8px] sm:text-[9px] tracking-[0.14em] text-muted uppercase truncate">
             {product.editionLabel}
           </div>
-          <h3 className="font-display text-xl tracking-wide text-bone mt-1 group-hover:text-stamp transition-colors leading-tight">
+          <h3 className="font-display text-sm sm:text-xl tracking-wide text-bone mt-0.5 sm:mt-1 group-hover:text-stamp transition-colors leading-tight line-clamp-2">
             {product.title}
           </h3>
-          <p className="text-xs text-muted mt-1">{product.subtitle}</p>
+          <p className="hidden sm:block text-xs text-muted mt-1">{product.subtitle}</p>
           {freebieLine && (
-            <p className="font-mono text-[10px] text-stamp font-bold mt-1.5 leading-snug">
+            <p className="font-mono text-[9px] sm:text-[10px] text-stamp font-bold mt-1 leading-snug">
               {freebieLine}
             </p>
           )}
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-wire/70">
-          <div className="font-mono text-xs font-bold flex items-center gap-2">
+        <div className="flex items-center justify-between pt-1.5 sm:pt-2 border-t border-wire/70">
+          <div className="font-mono text-[10px] sm:text-xs font-bold flex items-center gap-1.5 sm:gap-2">
             {percentOff ? (
               <>
                 <span className="text-muted line-through font-normal">
@@ -212,16 +212,17 @@ export function ProductCard({ product }: { product: Product }) {
               </>
             ) : (
               <span className="text-bone">
+                <span className="sm:hidden text-[9px] text-muted font-normal mr-1">MRP</span>
                 ₹{defaultVariant.price}
                 {isPoster && product.variants.length > 1 && (
-                  <span className="text-[10px] text-muted font-normal ml-1.5">
+                  <span className="hidden sm:inline text-[10px] text-muted font-normal ml-1.5">
                     – ₹{product.variants[product.variants.length - 1].price}
                   </span>
                 )}
               </span>
             )}
           </div>
-          <span className="font-mono text-[10px] tracking-[0.12em] text-muted uppercase">
+          <span className="hidden sm:inline font-mono text-[10px] tracking-[0.12em] text-muted uppercase">
             {defaultVariant.label}
           </span>
         </div>

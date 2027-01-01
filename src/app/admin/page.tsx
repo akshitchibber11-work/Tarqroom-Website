@@ -21,6 +21,9 @@ import {
   Tag,
   Snowflake,
   Pencil,
+  Users,
+  Crown,
+  ShieldCheck,
 } from "lucide-react";
 import JSZip from "jszip";
 import {
@@ -31,7 +34,15 @@ import {
 import { useStore } from "@/components/StoreProvider";
 import type { SaleRule } from "@/lib/types";
 
-type Tab = "orders" | "upload" | "catalog" | "folders" | "sales" | "appearance" | "codes";
+type Tab =
+  | "orders"
+  | "upload"
+  | "catalog"
+  | "folders"
+  | "sales"
+  | "appearance"
+  | "members"
+  | "codes";
 
 type FulfillmentStage =
   | "order_placed"
@@ -112,6 +123,18 @@ interface DbClaimCode {
   claimed_at: string | null;
 }
 
+type SpecialRole = "default" | "admin" | "council";
+
+interface DbProfile {
+  id: string;
+  email: string;
+  username: string;
+  level: number;
+  current_xp: number;
+  rank: string;
+  special_role: SpecialRole;
+}
+
 export default function AdminPage() {
   const {
     user,
@@ -138,6 +161,9 @@ export default function AdminPage() {
   const [salesList, setSalesList] = React.useState<SaleRule[]>([]);
   const [snowfallOn, setSnowfallOn] = React.useState(false);
   const [codes, setCodes] = React.useState<DbClaimCode[]>([]);
+  const [members, setMembers] = React.useState<DbProfile[]>([]);
+  const [memberSearch, setMemberSearch] = React.useState("");
+  const [updatingMemberId, setUpdatingMemberId] = React.useState<string | null>(null);
 
   // Sale form state (create & edit)
   const [editingSaleId, setEditingSaleId] = React.useState<string | null>(null);
@@ -193,7 +219,7 @@ export default function AdminPage() {
     if (!sb || !isAdmin) return;
     setLoading(true);
 
-    const [ordersRes, productsRes, foldersRes, salesRes, settingsRes, codesRes] = await Promise.all([
+    const [ordersRes, productsRes, foldersRes, salesRes, settingsRes, codesRes, membersRes] = await Promise.all([
       sb
         .from("orders")
         .select(
@@ -221,6 +247,10 @@ export default function AdminPage() {
         .from("claim_codes")
         .select("code, xp_reward, perk_text, is_claimed, claimed_at")
         .order("code", { ascending: true }),
+      sb
+        .from("profiles")
+        .select("id, email, username, level, current_xp, rank, special_role")
+        .order("current_xp", { ascending: false }),
     ]);
 
     if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
@@ -231,6 +261,7 @@ export default function AdminPage() {
       setSnowfallOn(Boolean((settingsRes.data.value as { enabled?: boolean }).enabled));
     }
     if (codesRes.data) setCodes(codesRes.data as DbClaimCode[]);
+    if (membersRes.data) setMembers(membersRes.data as DbProfile[]);
 
     setLoading(false);
   }, [isAdmin]);
@@ -770,6 +801,42 @@ export default function AdminPage() {
     notify(`CREATED CODE: ${cleaned}`, "stamp");
   };
 
+  const updateMemberRole = async (member: DbProfile, nextRole: SpecialRole) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    setUpdatingMemberId(member.id);
+    const { error } = await sb
+      .from("profiles")
+      .update({ special_role: nextRole })
+      .eq("id", member.id);
+    setUpdatingMemberId(null);
+    if (error) {
+      notify(`ROLE UPDATE FAILED: ${error.message}`, "stamp");
+      return;
+    }
+    setMembers((prev) =>
+      prev.map((m) => (m.id === member.id ? { ...m, special_role: nextRole } : m))
+    );
+    const label =
+      nextRole === "council"
+        ? "THE COUNCIL"
+        : nextRole === "admin"
+        ? "ADMIN"
+        : "DEFAULT";
+    notify(`${member.email} → ${label}`, "stamp");
+  };
+
+  const councilMembers = members.filter((m) => m.special_role === "council");
+  const filteredMembers = members.filter((m) => {
+    const q = memberSearch.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      m.email.toLowerCase().includes(q) ||
+      m.username.toLowerCase().includes(q) ||
+      (m.special_role || "default").toLowerCase().includes(q)
+    );
+  });
+
   const filteredOrders = orders.filter((o) => {
     const matchStatus = orderFilter === "all" || o.payment_status === orderFilter;
     const q = orderSearch.trim().toLowerCase();
@@ -851,6 +918,7 @@ export default function AdminPage() {
           { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
           { id: "sales" as Tab, label: `SALES (${salesList.length})`, icon: Tag },
           { id: "appearance" as Tab, label: "APPEARANCE", icon: Snowflake },
+          { id: "members" as Tab, label: `MEMBERS (${members.length})`, icon: Users },
           { id: "codes" as Tab, label: `CLAIM CODES (${codes.length})`, icon: QrCode },
         ].map((t) => {
           const Icon = t.icon;
@@ -2015,6 +2083,153 @@ export default function AdminPage() {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* MEMBERS & RANKS TAB */}
+      {tab === "members" && (
+        <div className="space-y-6">
+          {/* Dedicated The Council Members section */}
+          <div className="border border-kraft/60 bg-surface p-5 space-y-4">
+            <div className="flex items-center justify-between gap-3">
+              <div>
+                <span className="bg-kraft text-ink font-mono text-[9px] font-bold tracking-[0.16em] uppercase px-2 py-0.5 inline-flex items-center gap-1 mb-1.5">
+                  <Crown className="w-3 h-3" /> THE COUNCIL ({councilMembers.length})
+                </span>
+                <h2 className="font-display text-2xl sm:text-3xl tracking-wide uppercase">
+                  THE COUNCIL MEMBERS
+                </h2>
+                <p className="font-mono text-[10px] text-muted mt-1">
+                  15% discount automatically applied on orders above ₹200 with 2+ posters, or Polaroid-only orders above ₹200.
+                </p>
+              </div>
+            </div>
+
+            {councilMembers.length === 0 ? (
+              <div className="border border-wire bg-ink/60 px-4 py-6 text-center font-mono text-[11px] text-muted uppercase">
+                No members in The Council yet. Promote someone below.
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {councilMembers.map((m) => (
+                  <div
+                    key={m.id}
+                    className="border border-kraft/40 bg-ink p-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-display text-lg text-bone tracking-wide truncate">
+                        {m.username}
+                      </div>
+                      <div className="font-mono text-[10px] text-muted truncate">
+                        {m.email}
+                      </div>
+                      <div className="font-mono text-[9px] text-kraft mt-1">
+                        LVL {m.level} · {m.current_xp} XP
+                      </div>
+                    </div>
+                    <button
+                      disabled={updatingMemberId === m.id}
+                      onClick={() => updateMemberRole(m, "default")}
+                      className="shrink-0 border border-wire px-2.5 py-1.5 font-mono text-[9px] uppercase text-muted hover:border-stamp hover:text-stamp disabled:opacity-50"
+                    >
+                      REMOVE
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Search & manage all member ranks */}
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h3 className="font-display text-2xl tracking-wide uppercase">
+                SEARCH EMAIL &amp; ASSIGN RANK
+              </h3>
+              <div className="relative w-full sm:w-80">
+                <Search className="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={memberSearch}
+                  onChange={(e) => setMemberSearch(e.target.value)}
+                  placeholder="Search by email or username..."
+                  className="w-full bg-surface border border-wire pl-9 pr-3 py-2 font-mono text-[11px] text-bone placeholder:text-muted/70 focus:outline-none focus:border-bone"
+                />
+              </div>
+            </div>
+
+            {filteredMembers.length === 0 ? (
+              <div className="border border-wire bg-surface py-12 text-center font-mono text-xs text-muted uppercase">
+                No matching accounts found.
+              </div>
+            ) : (
+              <div className="border border-wire bg-surface divide-y divide-wire">
+                {filteredMembers.map((m) => {
+                  const role: SpecialRole = m.special_role || "default";
+                  const busy = updatingMemberId === m.id;
+                  return (
+                    <div
+                      key={m.id}
+                      className="p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-display text-xl text-bone tracking-wide truncate">
+                            {m.username}
+                          </span>
+                          {role === "admin" ? (
+                            <span className="stamp-solid text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
+                              <ShieldCheck className="w-2.5 h-2.5" /> ADMIN
+                            </span>
+                          ) : role === "council" ? (
+                            <span className="bg-kraft text-ink font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">
+                              <Crown className="w-2.5 h-2.5" /> THE COUNCIL
+                            </span>
+                          ) : (
+                            <span className="stamp-badge text-[8px] py-0.5 px-1.5">
+                              {m.rank}
+                            </span>
+                          )}
+                        </div>
+                        <div className="font-mono text-[11px] text-muted truncate mt-0.5">
+                          {m.email} · LVL {m.level} ({m.current_xp} XP)
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-1.5 shrink-0">
+                        {(
+                          [
+                            { id: "default" as SpecialRole, label: "DEFAULT" },
+                            { id: "council" as SpecialRole, label: "THE COUNCIL" },
+                            { id: "admin" as SpecialRole, label: "ADMIN" },
+                          ] as const
+                        ).map((opt) => {
+                          const active = role === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              disabled={busy || active}
+                              onClick={() => updateMemberRole(m, opt.id)}
+                              className={`px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] uppercase border transition-colors disabled:cursor-default ${
+                                active
+                                  ? opt.id === "council"
+                                    ? "bg-kraft text-ink border-kraft font-bold"
+                                    : opt.id === "admin"
+                                    ? "bg-stamp text-bone border-stamp font-bold"
+                                    : "bg-bone text-ink border-bone font-bold"
+                                  : "bg-ink text-muted border-wire hover:border-bone hover:text-bone disabled:opacity-50"
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       )}

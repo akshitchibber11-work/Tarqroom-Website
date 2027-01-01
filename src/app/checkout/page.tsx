@@ -21,9 +21,11 @@ import { useStore } from "@/components/StoreProvider";
 export default function CheckoutPage() {
   const {
     cart,
+    products,
     subtotal,
     clearCart,
     user,
+    profile,
     accessToken,
     signInWithGoogle,
     notify,
@@ -51,7 +53,47 @@ export default function CheckoutPage() {
 
   const belowMin = subtotal < MIN_ORDER_AMOUNT;
   const deliveryFee = zone === "UPES, Bidholi" ? 0 : 40;
-  const grandTotal = subtotal + deliveryFee;
+
+  // Live preview of The Council 15% discount (verified server-side in RPC)
+  const isCouncil = profile?.special_role === "council";
+  const { posterQty, polaroidQty } = React.useMemo(() => {
+    let posters = 0;
+    let polaroids = 0;
+    for (const item of cart) {
+      const prod = products.find((p) => p.id === item.productId);
+      const raw = prod?.rawCategory;
+      const v = item.variantLabel.toLowerCase();
+      if (
+        raw === "poster" ||
+        raw === "poster_a4" ||
+        raw === "poster_a3" ||
+        raw === "poster_a5" ||
+        prod?.category === "posters" ||
+        v.includes("poster") ||
+        /\ba[345]\b/.test(v)
+      ) {
+        posters += item.qty;
+      } else if (
+        raw === "polaroid" ||
+        raw === "instant_film_polaroid" ||
+        prod?.category === "polaroid-issues" ||
+        prod?.category === "letter-gifting" ||
+        item.productId === "custom-single" ||
+        item.productId === "custom-roll" ||
+        v.includes("polaroid")
+      ) {
+        polaroids += item.qty;
+      }
+    }
+    return { posterQty: posters, polaroidQty: polaroids };
+  }, [cart, products]);
+
+  const councilEligible =
+    isCouncil &&
+    subtotal > 200 &&
+    (posterQty >= 2 || (posterQty === 0 && polaroidQty > 0));
+  const councilDiscount = councilEligible ? Math.round(subtotal * 0.15) : 0;
+  const grandTotal = subtotal - councilDiscount + deliveryFee;
 
   const handleProceed = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,6 +187,11 @@ export default function CheckoutPage() {
           <div className="font-mono text-xs text-stamp font-bold">
             Your Total is ₹{confirmed.order.total_amount}
           </div>
+          {confirmed.order.discount_amount && confirmed.order.discount_amount > 0 ? (
+            <div className="font-mono text-[10px] text-kraft uppercase">
+              The Council 15% Discount Applied (−₹{confirmed.order.discount_amount})
+            </div>
+          ) : null}
         </div>
 
         <button
@@ -363,6 +410,17 @@ export default function CheckoutPage() {
                   <span>SUBTOTAL</span>
                   <span className="text-bone">₹{subtotal}</span>
                 </div>
+                {councilEligible && (
+                  <div className="flex justify-between text-kraft font-bold">
+                    <span>THE COUNCIL (15% OFF)</span>
+                    <span>−₹{councilDiscount}</span>
+                  </div>
+                )}
+                {isCouncil && !councilEligible && (
+                  <div className="text-[10px] text-kraft/80 leading-snug border border-kraft/30 bg-kraft/5 px-2.5 py-1.5">
+                    The Council perk: 15% off applies above ₹200 with 2+ posters, or Polaroid-only orders above ₹200.
+                  </div>
+                )}
                 <div className="flex justify-between text-muted">
                   <span>
                     DELIVERY {zone === "UPES, Bidholi" ? "(BIDHOLI)" : "(OUTSIDE BIDHOLI)"}

@@ -42,6 +42,7 @@ export interface FinalizedOrder {
   address: string;
   note: string;
   subtotal: number;
+  discount_amount?: number;
   total_amount: number;
   payment_status: "pending_verification" | "paid" | "cancelled";
   fulfillment_status: "queued" | "printed" | "handed_over";

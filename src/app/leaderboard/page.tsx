@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Trophy, Flame, RefreshCw } from "lucide-react";
+import { Trophy, Flame, RefreshCw, ShieldCheck, Crown } from "lucide-react";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 import { useStore } from "@/components/StoreProvider";
 
@@ -10,6 +10,7 @@ interface LeaderboardEntry {
   level: number;
   current_xp: number;
   rank: string;
+  special_role?: "default" | "admin" | "council";
 }
 
 export default function LeaderboardPage() {
@@ -105,9 +106,19 @@ export default function LeaderboardPage() {
                     <span className="font-display text-xl sm:text-2xl tracking-wide text-bone leading-none truncate">
                       {entry.username}
                     </span>
-                    <span className="stamp-badge text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
-                      <Flame className="w-2.5 h-2.5" /> {entry.rank}
-                    </span>
+                    {entry.special_role === "admin" ? (
+                      <span className="stamp-solid text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
+                        <ShieldCheck className="w-2.5 h-2.5" /> ADMIN
+                      </span>
+                    ) : entry.special_role === "council" ? (
+                      <span className="bg-kraft text-ink border border-kraft font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">
+                        <Crown className="w-2.5 h-2.5" /> THE COUNCIL
+                      </span>
+                    ) : (
+                      <span className="stamp-badge text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
+                        <Flame className="w-2.5 h-2.5" /> {entry.rank}
+                      </span>
+                    )}
                     {isYou && (
                       <span className="font-mono text-[9px] text-stamp font-bold uppercase">
                         YOU

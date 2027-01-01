@@ -2,7 +2,7 @@
 
 import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import { Search, Folder } from "lucide-react";
+import { Search, Folder, ChevronDown } from "lucide-react";
 import { useStore } from "@/components/StoreProvider";
 import { ProductCard } from "@/components/ProductCard";
 import type { ProductCategory } from "@/lib/types";
@@ -24,6 +24,25 @@ function ShopContent() {
   const [category, setCategory] = React.useState<"all" | ProductCategory>(initialCat);
   const [folderId, setFolderId] = React.useState<string>(initialFolder);
   const [query, setQuery] = React.useState("");
+  const [isMobile, setIsMobile] = React.useState(false);
+  const [visibleCount, setVisibleCount] = React.useState(16);
+
+  React.useEffect(() => {
+    const check = () => {
+      const mobile = window.innerWidth < 640;
+      setIsMobile(mobile);
+      setVisibleCount((prev) => (mobile ? Math.min(prev, 4) : Math.max(prev, 16)));
+    };
+    check();
+    window.addEventListener("resize", check);
+    return () => window.removeEventListener("resize", check);
+  }, []);
+
+  const pageSize = isMobile ? 4 : 16;
+
+  React.useEffect(() => {
+    setVisibleCount(pageSize);
+  }, [category, folderId, query, pageSize]);
 
   React.useEffect(() => {
     const paramCat = searchParams.get("cat") as "all" | ProductCategory | null;
@@ -133,11 +152,28 @@ function ShopContent() {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-          {filtered.map((product) => (
-            <ProductCard key={product.id} product={product} />
-          ))}
-        </div>
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+            {filtered.slice(0, visibleCount).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          {visibleCount < filtered.length && (
+            <div className="pt-8 text-center">
+              <button
+                onClick={() => setVisibleCount((prev) => prev + pageSize)}
+                className="btn-fluid inline-flex items-center gap-2 border border-wire bg-surface px-6 sm:px-8 py-3 font-mono text-[11px] font-bold tracking-[0.16em] uppercase text-bone hover:border-stamp hover:text-stamp"
+              >
+                <ChevronDown className="w-4 h-4" />
+                LOAD MORE (+{Math.min(pageSize, filtered.length - visibleCount)})
+              </button>
+              <div className="mt-2 font-mono text-[10px] text-muted uppercase tracking-[0.14em]">
+                SHOWING {Math.min(visibleCount, filtered.length)} OF {filtered.length}
+              </div>
+            </div>
+          )}
+        </>
       )}
     </div>
   );

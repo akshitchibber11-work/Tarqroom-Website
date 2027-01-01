@@ -158,7 +158,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     if (!sb) return;
     const { data } = await sb
       .from("profiles")
-      .select("id, email, username, level, current_xp, rank, created_at")
+      .select("id, email, username, level, current_xp, rank, special_role, created_at")
       .eq("id", userId)
       .maybeSingle();
     if (data) setProfile(data as ProfileRecord);
