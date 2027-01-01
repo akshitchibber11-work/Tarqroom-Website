@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Upload, Trash2, Sparkles, ShoppingBag, Crop, Plus, Check } from "lucide-react";
+import { Upload, Trash2, Sparkles, ShoppingBag, Crop, Plus, Check, ShieldCheck } from "lucide-react";
 import { SAMPLE_CUSTOM_FRAMES } from "@/lib/catalog";
 import type { ArtVariant } from "@/lib/types";
 import { ArchiveArtwork } from "@/components/ArchiveArtwork";
@@ -661,6 +661,22 @@ export default function StudioPage() {
           ))}
         </div>
       )}
+
+      {/* Privacy Policy Notice */}
+      <div className="mt-12 border border-wire bg-surface p-5 sm:p-6 flex items-start gap-3.5">
+        <ShieldCheck className="w-5 h-5 text-stamp shrink-0 mt-0.5" />
+        <div className="space-y-1.5">
+          <div className="font-mono text-[10px] font-bold tracking-[0.18em] text-bone uppercase">
+            PRIVACY POLICY · CUSTOM UPLOADS
+          </div>
+          <p className="text-xs sm:text-sm text-muted leading-relaxed">
+            Your custom uploaded photos are <strong className="text-bone">never stored in our public database or archive</strong>.
+            They are strictly accessed only to print your order on demand and are{" "}
+            <strong className="text-bone">not retained afterwards</strong> — built
+            for your privacy.
+          </p>
+        </div>
+      </div>
     </div>
   );
 }
