@@ -214,6 +214,12 @@ export default function AdminPage() {
   const [confirmBusy, setConfirmBusy] = React.useState(false);
   const [deletingOrder, setDeletingOrder] = React.useState<DbOrder | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
+  const [pendingDelete, setPendingDelete] = React.useState<
+    | { kind: "folder"; item: DbFolder }
+    | { kind: "subfolder"; item: SubFolder }
+    | null
+  >(null);
+  const [pendingDeleteBusy, setPendingDeleteBusy] = React.useState(false);
   const [zippingId, setZippingId] = React.useState<string | null>(null);
 
   // Claim code form state
@@ -704,22 +710,54 @@ export default function AdminPage() {
     notify(`SUB-FOLDER CREATED: ${rawName.toUpperCase()}`, "stamp");
   };
 
-  const deleteSubfolder = async (sf: SubFolder) => {
+  const deleteSubfolder = (sf: SubFolder) => {
+    setPendingDelete({ kind: "subfolder", item: sf });
+  };
+
+  const confirmPendingDelete = async () => {
+    if (!pendingDelete) return;
     const sb = getSupabaseClient();
     if (!sb) return;
-    if (!window.confirm(`Delete sub-folder "${sf.name}"? Designs inside stay safe.`)) return;
-    const { error } = await sb.from("subcategories").delete().eq("id", sf.id);
-    if (error) {
-      notify(error.message, "stamp");
-      return;
+    setPendingDeleteBusy(true);
+    try {
+      if (pendingDelete.kind === "subfolder") {
+        const sf = pendingDelete.item;
+        const { error } = await sb.from("subcategories").delete().eq("id", sf.id);
+        if (error) {
+          notify(error.message, "stamp");
+          return;
+        }
+        setSubfolders((prev) => prev.filter((row) => row.id !== sf.id));
+        setProducts((prev) =>
+          prev.map((p) => (p.subcategory_id === sf.id ? { ...p, subcategory_id: null } : p))
+        );
+        await refreshSubfolders();
+        await refreshProducts();
+        notify(`SUBCATEGORY DELETED: ${sf.name.toUpperCase()}`);
+      } else {
+        const f = pendingDelete.item;
+        const { error } = await sb.from("categories").delete().eq("id", f.id);
+        if (error) {
+          notify(error.message, "stamp");
+          return;
+        }
+        setFolders((prev) => prev.filter((row) => row.id !== f.id));
+        setSubfolders((prev) => prev.filter((s) => s.category_id !== f.id));
+        if (openedFolderId === f.id) setOpenedFolderId(null);
+        setProducts((prev) =>
+          prev.map((p) =>
+            p.folder_id === f.id ? { ...p, folder_id: null, subcategory_id: null } : p
+          )
+        );
+        await refreshFolders();
+        await refreshSubfolders();
+        await refreshProducts();
+        notify(`FOLDER DELETED: ${f.name.toUpperCase()}`);
+      }
+      setPendingDelete(null);
+    } finally {
+      setPendingDeleteBusy(false);
     }
-    setSubfolders((prev) => prev.filter((row) => row.id !== sf.id));
-    setProducts((prev) =>
-      prev.map((p) => (p.subcategory_id === sf.id ? { ...p, subcategory_id: null } : p))
-    );
-    await refreshSubfolders();
-    await refreshProducts();
-    notify("SUB-FOLDER DELETED");
   };
 
   const createFolder = async (e: React.FormEvent) => {
@@ -747,27 +785,8 @@ export default function AdminPage() {
     notify(`FOLDER CREATED: ${cleanName.toUpperCase()}`, "stamp");
   };
 
-  const deleteFolder = async (f: DbFolder) => {
-    const sb = getSupabaseClient();
-    if (!sb) return;
-    if (!window.confirm(`Delete folder "${f.name}"? Designs inside stay safe.`)) return;
-    const { error } = await sb.from("categories").delete().eq("id", f.id);
-    if (error) {
-      notify(error.message, "stamp");
-      return;
-    }
-    setFolders((prev) => prev.filter((row) => row.id !== f.id));
-    setSubfolders((prev) => prev.filter((s) => s.category_id !== f.id));
-    if (openedFolderId === f.id) setOpenedFolderId(null);
-    setProducts((prev) =>
-      prev.map((p) =>
-        p.folder_id === f.id ? { ...p, folder_id: null, subcategory_id: null } : p
-      )
-    );
-    await refreshFolders();
-    await refreshSubfolders();
-    await refreshProducts();
-    notify("FOLDER DELETED");
+  const deleteFolder = (f: DbFolder) => {
+    setPendingDelete({ kind: "folder", item: f });
   };
 
   const toggleSnowfall = async () => {
@@ -2625,6 +2644,54 @@ export default function AdminPage() {
                 className="py-2.5 bg-stamp text-bone font-mono text-[11px] font-bold uppercase hover:bg-stampDark disabled:opacity-50"
               >
                 {deleteBusy ? "DELETING..." : "YES, DELETE"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Folder / Subcategory Deletion Modal */}
+      {pendingDelete && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div
+            className="absolute inset-0 bg-black/80 backdrop-blur-sm backdrop-in"
+            onClick={() => !pendingDeleteBusy && setPendingDelete(null)}
+          />
+          <div className="relative w-full max-w-sm bg-ink border border-stamp p-6 space-y-5 shadow-2xl modal-in">
+            <div className="space-y-2">
+              <span className="stamp-solid">
+                {pendingDelete.kind === "folder" ? "DELETE CATEGORY" : "DELETE SUBCATEGORY"}
+              </span>
+              <h2 className="font-display text-3xl tracking-wide uppercase">
+                Confirm Deletion?
+              </h2>
+              <p className="font-mono text-[11px] text-muted leading-relaxed">
+                Are you sure you want to delete{" "}
+                <strong className="text-bone">
+                  {pendingDelete.item.name}
+                </strong>
+                ?{" "}
+                {pendingDelete.kind === "folder"
+                  ? "Any subcategories inside will also be removed. Your designs stay safe (they become unfiled)."
+                  : "Your designs stay safe and will remain in the parent folder."}
+              </p>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={pendingDeleteBusy}
+                onClick={() => setPendingDelete(null)}
+                className="py-2.5 border border-wire text-bone font-mono text-[11px] uppercase hover:border-bone disabled:opacity-50"
+              >
+                NO, CANCEL
+              </button>
+              <button
+                type="button"
+                disabled={pendingDeleteBusy}
+                onClick={confirmPendingDelete}
+                className="py-2.5 bg-stamp text-bone font-mono text-[11px] font-bold uppercase hover:bg-stampDark disabled:opacity-50"
+              >
+                {pendingDeleteBusy ? "DELETING..." : "YES, DELETE"}
               </button>
             </div>
           </div>
