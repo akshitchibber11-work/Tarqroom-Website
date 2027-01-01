@@ -16,6 +16,7 @@ interface LeaderboardEntry {
 export default function LeaderboardPage() {
   const { profile } = useStore();
   const [rows, setRows] = React.useState<LeaderboardEntry[]>([]);
+  const [soldCount, setSoldCount] = React.useState<number | null>(null);
   const [loading, setLoading] = React.useState(true);
 
   const loadLeaderboard = React.useCallback(async () => {
@@ -25,17 +26,23 @@ export default function LeaderboardPage() {
       return;
     }
     setLoading(true);
-    const { data, error } = await sb.rpc("get_cult_leaderboard");
-    if (!error && Array.isArray(data)) {
-      setRows(data as LeaderboardEntry[]);
+    const [boardRes, soldRes] = await Promise.all([
+      sb.rpc("get_cult_leaderboard"),
+      sb.rpc("get_total_items_sold"),
+    ]);
+    if (!boardRes.error && Array.isArray(boardRes.data)) {
+      setRows((boardRes.data as LeaderboardEntry[]).slice(0, 8));
+    }
+    if (!soldRes.error && typeof soldRes.data === "number") {
+      setSoldCount(soldRes.data);
     }
     setLoading(false);
   }, []);
 
   React.useEffect(() => {
     loadLeaderboard();
-    // Auto-refresh every 60s
-    const timer = window.setInterval(loadLeaderboard, 60000);
+    // Auto-refresh every 5 minutes (300000 ms)
+    const timer = window.setInterval(loadLeaderboard, 300000);
     return () => window.clearInterval(timer);
   }, [loadLeaderboard]);
 
@@ -50,7 +57,7 @@ export default function LeaderboardPage() {
             CULT LEADERBOARD
           </h1>
           <p className="text-xs sm:text-sm font-mono text-muted mt-2">
-            Ranked by level &amp; archive standing. Order to climb.
+            Top 8 ranked by level &amp; archive standing. Updates every 5 mins.
           </p>
         </div>
         <button
@@ -62,6 +69,13 @@ export default function LeaderboardPage() {
           <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
         </button>
       </div>
+
+      {soldCount !== null && (
+        <div className="inline-flex items-center gap-2 border border-stamp/60 bg-stamp/10 px-3.5 py-2 font-mono text-xs text-bone">
+          <Flame className="w-3.5 h-3.5 text-stamp" />
+          <span className="font-bold">{soldCount}+ Posters Sold!</span>
+        </div>
+      )}
 
       {loading && rows.length === 0 ? (
         <div className="border border-wire bg-surface py-16 text-center font-mono text-xs text-muted uppercase tracking-[0.18em]">
