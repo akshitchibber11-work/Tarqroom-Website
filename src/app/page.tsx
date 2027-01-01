@@ -313,45 +313,6 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 6 WAYS POLAROIDS LIVE */}
-      <section className="border-y border-wire bg-surface">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
-          <div className="max-w-2xl mb-12">
-            <span className="stamp-badge mb-3">BEYOND THE WALL</span>
-            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
-              SIX WAYS TO USE A POLAROID
-            </h2>
-            <p className="text-sm text-muted mt-2">
-              A poster lives on one wall. A Polaroid lives in envelopes, phone
-              cases, mirrors, letters, and midnight playlists.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-wire">
-            {POLAROID_USES.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div
-                  key={item.code}
-                  className="p-6 sm:p-8 border-r border-b border-wire hover:bg-concrete/70 transition-colors space-y-4"
-                >
-                  <div className="flex items-center justify-between">
-                    <Icon className="w-5 h-5 text-stamp" />
-                    <span className="font-mono text-[10px] tracking-[0.2em] text-muted">
-                      /{item.code}
-                    </span>
-                  </div>
-                  <h3 className="font-display text-2xl tracking-wide text-bone">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-muted leading-relaxed">{item.desc}</p>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
       {/* BLIND DROP SPOTLIGHT */}
       {blindDrop && (
         <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
@@ -497,7 +458,7 @@ export default function HomePage() {
       </section>
 
       {/* UNBOXING RITUAL — tasteful, zero cost leaks */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 pt-16 sm:pt-20">
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
         <Reveal>
           <div className="border border-wire kraft-surface p-8 sm:p-12 grid grid-cols-1 md:grid-cols-12 gap-8 items-center relative overflow-hidden">
             <div className="md:col-span-7 space-y-3">
@@ -533,6 +494,45 @@ export default function HomePage() {
             </div>
           </div>
         </Reveal>
+      </section>
+
+      {/* 6 WAYS POLAROIDS LIVE */}
+      <section className="border-t border-wire bg-surface">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-16 sm:py-20">
+          <div className="max-w-2xl mb-12">
+            <span className="stamp-badge mb-3">BEYOND THE WALL</span>
+            <h2 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
+              SIX WAYS TO USE A POLAROID
+            </h2>
+            <p className="text-sm text-muted mt-2">
+              A poster lives on one wall. A Polaroid lives in envelopes, phone
+              cases, mirrors, letters, and midnight playlists.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 border-t border-l border-wire">
+            {POLAROID_USES.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.code}
+                  className="p-6 sm:p-8 border-r border-b border-wire hover:bg-concrete/70 transition-colors space-y-4"
+                >
+                  <div className="flex items-center justify-between">
+                    <Icon className="w-5 h-5 text-stamp" />
+                    <span className="font-mono text-[10px] tracking-[0.2em] text-muted">
+                      /{item.code}
+                    </span>
+                  </div>
+                  <h3 className="font-display text-2xl tracking-wide text-bone">
+                    {item.title}
+                  </h3>
+                  <p className="text-sm text-muted leading-relaxed">{item.desc}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       </section>
     </div>
   );
