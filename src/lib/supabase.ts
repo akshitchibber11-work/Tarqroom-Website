@@ -98,7 +98,13 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
     const rows: SupabaseProductRow[] = await res.json();
     if (!Array.isArray(rows) || rows.length === 0) return null;
 
-    const visibleRows = rows.filter((row) => row.slug !== "custom-polaroid-frame");
+    const HIDDEN_CUSTOM_SLUGS = new Set([
+      "custom-polaroid-frame",
+      "custom-poster-a5",
+      "custom-poster-a4",
+      "custom-poster-a3",
+    ]);
+    const visibleRows = rows.filter((row) => !HIDDEN_CUSTOM_SLUGS.has(row.slug));
     return visibleRows.map((row) => {
       const cat = mapCategory(row.category);
       const stockNum =

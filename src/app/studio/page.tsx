@@ -8,13 +8,93 @@ import { ArchiveArtwork } from "@/components/ArchiveArtwork";
 import { useStore } from "@/components/StoreProvider";
 import { getSupabaseClient } from "@/lib/supabaseClient";
 
-type RollStyle = "instant_film_polaroid" | "polaroid";
+type StudioFormat =
+  | "instant_film_polaroid"
+  | "polaroid"
+  | "poster_a5"
+  | "poster_a4"
+  | "poster_a3";
+
+interface StudioFormatMeta {
+  id: StudioFormat;
+  label: string;
+  shortLabel: string;
+  price: number;
+  productId: string;
+  slug: string;
+  code: string;
+  ratioLabel: string;
+  targetRatio: number;
+}
+
+const STUDIO_FORMATS: StudioFormatMeta[] = [
+  {
+    id: "instant_film_polaroid",
+    label: "Instant Film Polaroid (White Border)",
+    shortLabel: "Instant Film Polaroid (2×3\")",
+    price: 25,
+    productId: "00000000-0000-4000-8000-000000000025",
+    slug: "custom-polaroid-frame",
+    code: "TRQ-CUST",
+    ratioLabel: "2\" × 3\"",
+    targetRatio: 2 / 3,
+  },
+  {
+    id: "polaroid",
+    label: "Normal Polaroid (2×3\" Full)",
+    shortLabel: "Normal Polaroid (2×3\")",
+    price: 25,
+    productId: "00000000-0000-4000-8000-000000000025",
+    slug: "custom-polaroid-frame",
+    code: "TRQ-CUST",
+    ratioLabel: "2\" × 3\"",
+    targetRatio: 2 / 3,
+  },
+  {
+    id: "poster_a5",
+    label: "A5 Poster — ₹45",
+    shortLabel: "A5 Poster (Custom)",
+    price: 45,
+    productId: "00000000-0000-4000-8000-000000000045",
+    slug: "custom-poster-a5",
+    code: "TRQ-CA5",
+    ratioLabel: "A5 (1:1.41)",
+    targetRatio: 1 / 1.414,
+  },
+  {
+    id: "poster_a4",
+    label: "A4 Poster — ₹70",
+    shortLabel: "A4 Poster (Custom)",
+    price: 70,
+    productId: "00000000-0000-4000-8000-000000000070",
+    slug: "custom-poster-a4",
+    code: "TRQ-CA4",
+    ratioLabel: "A4 (1:1.41)",
+    targetRatio: 1 / 1.414,
+  },
+  {
+    id: "poster_a3",
+    label: "A3 Poster — ₹90",
+    shortLabel: "A3 Poster (Custom)",
+    price: 90,
+    productId: "00000000-0000-4000-8000-000000000090",
+    slug: "custom-poster-a3",
+    code: "TRQ-CA3",
+    ratioLabel: "A3 (1:1.41)",
+    targetRatio: 1 / 1.414,
+  },
+];
+
+function getFormatMeta(id: StudioFormat): StudioFormatMeta {
+  return STUDIO_FORMATS.find((f) => f.id === id) ?? STUDIO_FORMATS[0];
+}
 
 interface StudioFrame {
   id: string;
   src: string;
   file?: File;
-  name: string; // Saved ONLY for order / ZIP metadata — never printed on Polaroid
+  name: string; // Saved ONLY for order / ZIP metadata — never printed on Polaroid/Poster
+  format: StudioFormat;
   isSample?: boolean;
   fitMode: "cover" | "contain";
   zoom: number;
@@ -32,13 +112,11 @@ const SAMPLE_ARTS: ArtVariant[] = [
   "midnight-highway",
 ];
 
-const CUSTOM_PRODUCT_UUID = "00000000-0000-4000-8000-000000000025";
-const PRICE_PER_FRAME = 25;
 const ROLL_SIZE = 9;
 
 export default function StudioPage() {
   const { addToCart, notify, user, setAuthOpen } = useStore();
-  const [rollStyle, setRollStyle] = React.useState<RollStyle>("instant_film_polaroid");
+  const [defaultFormat, setDefaultFormat] = React.useState<StudioFormat>("instant_film_polaroid");
   const [frames, setFrames] = React.useState<StudioFrame[]>([]);
   const [addedIds, setAddedIds] = React.useState<Record<string, boolean>>({});
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
@@ -70,6 +148,7 @@ export default function StudioPage() {
       return;
     }
 
+    const fmt = getFormatMeta(frame.format);
     const safeLabel = (frame.name.trim() || `frame-${index + 1}`)
       .replace(/[^a-z0-9-_ ]+/gi, "")
       .trim();
@@ -96,16 +175,13 @@ export default function StudioPage() {
     }
 
     addToCart({
-      key: `custom-single-${frame.id}-${rollStyle}`,
-      productId: CUSTOM_PRODUCT_UUID,
-      slug: "custom-polaroid-frame",
-      code: "TRQ-CUST",
+      key: `custom-single-${frame.id}-${fmt.id}`,
+      productId: fmt.productId,
+      slug: fmt.slug,
+      code: fmt.code,
       title: label,
-      variantLabel:
-        rollStyle === "instant_film_polaroid"
-          ? "Instant Film Polaroid (2×3\")"
-          : "Normal Polaroid (2×3\")",
-      unitPrice: PRICE_PER_FRAME,
+      variantLabel: fmt.shortLabel,
+      unitPrice: fmt.price,
       qty: 1,
       art: frame.isSample ? (frame.src as ArtVariant) : "after-hours",
       imageUrl: persistentImg,
@@ -119,6 +195,7 @@ export default function StudioPage() {
 
   const handleFiles = (files: FileList | null) => {
     if (!files) return;
+    const fmt = getFormatMeta(defaultFormat);
     const incoming: StudioFrame[] = [];
     Array.from(files).forEach((file, idx) => {
       if (!file.type.startsWith("image/")) return;
@@ -129,17 +206,18 @@ export default function StudioPage() {
         src: objUrl,
         file,
         name: file.name.replace(/\.[^/.]+$/, "").slice(0, 26) || `frame-${idx + 1}`,
+        format: defaultFormat,
         fitMode: "cover",
         zoom: 1,
         posX: 50,
         posY: 50,
       });
 
-      // Check real aspect ratio against 2:3 (0.667) so buyers see if their photo needs adjustment
+      // Check real aspect ratio against selected format so buyers see if their photo needs adjustment
       const probe = new window.Image();
       probe.onload = () => {
         const ratio = probe.width / probe.height;
-        const mismatch = Math.abs(ratio - 2 / 3) > 0.22;
+        const mismatch = Math.abs(ratio - fmt.targetRatio) > 0.22;
         if (mismatch) {
           setFrames((prev) =>
             prev.map((f) => (f.id === id ? { ...f, aspectWarn: true } : f))
@@ -151,7 +229,7 @@ export default function StudioPage() {
 
     if (incoming.length > 0) {
       setFrames((prev) => [...prev, ...incoming]);
-      notify(`ADDED ${incoming.length} FRAME(S) TO YOUR ROLL`);
+      notify(`ADDED ${incoming.length} FILE(S) TO STUDIO`);
     }
   };
 
@@ -160,6 +238,7 @@ export default function StudioPage() {
       id: `sample-${Date.now()}-${idx}`,
       src: SAMPLE_ARTS[idx % SAMPLE_ARTS.length],
       name: s.caption.replace(/[^a-z0-9 ]+/gi, " ").trim().slice(0, 24),
+      format: defaultFormat,
       isSample: true,
       fitMode: "cover",
       zoom: 1,
@@ -180,98 +259,91 @@ export default function StudioPage() {
     setFrames((prev) => prev.filter((f) => f.id !== id));
   };
 
-  const remainingToRoll = Math.max(0, ROLL_SIZE - frames.length);
-  const totalPrice = frames.length * PRICE_PER_FRAME;
-  const progress = Math.min(100, (frames.length / ROLL_SIZE) * 100);
-  const styleLabel =
-    rollStyle === "instant_film_polaroid"
-      ? "Instant Film Polaroid (2×3\")"
-      : "Normal Polaroid (2×3\")";
+  const polaroidOnlyRoll = frames.every(
+    (f) => f.format === "instant_film_polaroid" || f.format === "polaroid"
+  );
+  const remainingToRoll = polaroidOnlyRoll ? Math.max(0, ROLL_SIZE - frames.length) : 0;
+  const totalPrice = frames.reduce((sum, f) => sum + getFormatMeta(f.format).price, 0);
+  const progress =
+    frames.length === 0
+      ? 0
+      : polaroidOnlyRoll
+      ? Math.min(100, (frames.length / ROLL_SIZE) * 100)
+      : 100;
 
-  const handleAddRoll = () => {
-    if (frames.length < ROLL_SIZE) {
-      notify(
-        `ADD ${remainingToRoll} MORE FRAME(S) TO COMPLETE A 9-FRAME ROLL`,
-        "stamp"
-      );
+  const handleAddRoll = async () => {
+    if (frames.length === 0) {
+      notify("UPLOAD AT LEAST 1 PHOTO FIRST", "stamp");
       return;
     }
-    const zipNames = frames
-      .map((f, i) => `${i + 1}:${(f.name.trim() || `frame-${i + 1}`).slice(0, 18)}`)
-      .join(", ");
-
-    addToCart({
-      key: `custom-roll-${rollStyle}-${Date.now()}`,
-      productId: CUSTOM_PRODUCT_UUID,
-      slug: "custom-polaroid-frame",
-      code: "TRQ-CUST",
-      title: `CUSTOM ${styleLabel.toUpperCase()}`,
-      variantLabel: `${frames.length} Single-Sided Frames`,
-      unitPrice: PRICE_PER_FRAME,
-      qty: frames.length,
-      art: "after-hours",
-      imageUrl: frames[0].isSample ? undefined : frames[0].src,
-      accentHex: "#D92B2B",
-      customMeta: `ZIP NAMES: ${zipNames.slice(0, 120)}`,
-    });
+    if (!user) {
+      notify("SIGN IN WITH GOOGLE TO ORDER", "stamp");
+      setAuthOpen(true);
+      return;
+    }
+    for (let i = 0; i < frames.length; i++) {
+      if (!addedIds[frames[i].id]) {
+        // eslint-disable-next-line no-await-in-loop
+        await handleAddSingleFrame(frames[i], i);
+      }
+    }
+    notify(`ADDED ${frames.length} CUSTOM PRINT(S) TO BAG`, "stamp");
   };
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 py-10 sm:py-16">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 pb-8 border-b border-wire items-end">
         <div className="lg:col-span-7 space-y-3">
-          <span className="stamp-solid">2&quot; × 3&quot; PRINT STUDIO</span>
+          <span className="stamp-solid">CUSTOM PRINT STUDIO</span>
           <h1 className="font-display text-4xl sm:text-6xl tracking-wide leading-[0.92] uppercase">
-            BUILD YOUR OWN
+            UPLOAD CUSTOM
             <br />
-            <span className="text-stamp">9-FRAME ROLL.</span>
+            <span className="text-stamp">POLAROIDS &amp; POSTERS.</span>
           </h1>
           <p className="text-sm text-muted max-w-xl leading-relaxed">
-            Single-sided <strong className="text-bone">2&quot; × 3&quot;</strong>{" "}
-            prints on 300 GSM matte card stock. Preview exact cropping before
-            you order, and name each file for your print ZIP (names are{" "}
-            <strong className="text-bone">not</strong> printed on the photo).
+            Single-sided prints on <strong className="text-bone">300 GSM matte card stock</strong>.
+            Choose <strong className="text-bone">Polaroids (₹25)</strong> or{" "}
+            <strong className="text-bone">A5 (₹45) · A4 (₹70) · A3 (₹90) Posters</strong>{" "}
+            from the dropdown — preview exact cropping before you order.
           </p>
 
-          {/* Dual Format Preview Toggle */}
-          <div className="pt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => setRollStyle("instant_film_polaroid")}
-              className={`px-4 py-2.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.14em] uppercase border transition-colors ${
-                rollStyle === "instant_film_polaroid"
-                  ? "bg-stamp text-bone border-stamp"
-                  : "bg-surface text-bone/80 border-wire hover:border-bone"
-              }`}
+          {/* Default Format Selector */}
+          <div className="pt-2 space-y-2 max-w-md">
+            <label className="block font-mono text-[10px] tracking-[0.16em] text-muted uppercase">
+              DEFAULT UPLOAD FORMAT
+            </label>
+            <select
+              value={defaultFormat}
+              onChange={(e) => {
+                const next = e.target.value as StudioFormat;
+                setDefaultFormat(next);
+                setFrames((prev) => prev.map((f) => ({ ...f, format: next })));
+                setAddedIds({});
+              }}
+              className="w-full bg-surface border border-wire px-3.5 py-2.5 font-mono text-xs text-bone focus:outline-none focus:border-stamp"
             >
-              INSTANT FILM POLAROID (WHITE BORDER)
-            </button>
-            <button
-              type="button"
-              onClick={() => setRollStyle("polaroid")}
-              className={`px-4 py-2.5 font-mono text-[10px] sm:text-[11px] font-bold tracking-[0.14em] uppercase border transition-colors ${
-                rollStyle === "polaroid"
-                  ? "bg-stamp text-bone border-stamp"
-                  : "bg-surface text-bone/80 border-wire hover:border-bone"
-              }`}
-            >
-              NORMAL POLAROID (2×3&quot; FULL)
-            </button>
+              {STUDIO_FORMATS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
           </div>
         </div>
 
-        {/* Roll progress card */}
+        {/* Studio progress card */}
         <div className="lg:col-span-5 border border-wire bg-surface p-5 space-y-4">
           <div className="flex justify-between font-mono text-[11px] tracking-[0.12em] uppercase">
-            <span className="text-muted">ROLL PROGRESS</span>
-            <span className={remainingToRoll === 0 ? "text-emerald-400 font-bold" : "text-stamp"}>
-              {frames.length} / {ROLL_SIZE} MIN
+            <span className="text-muted">CUSTOM QUEUE</span>
+            <span className={frames.length > 0 && remainingToRoll === 0 ? "text-emerald-400 font-bold" : "text-stamp"}>
+              {frames.length} FILE{frames.length === 1 ? "" : "S"}
+              {polaroidOnlyRoll ? ` / ${ROLL_SIZE} ROLL` : " READY"}
             </span>
           </div>
           <div className="h-2 w-full bg-wire overflow-hidden">
             <div
               className={`h-full transition-all duration-300 ${
-                remainingToRoll === 0 ? "bg-emerald-500" : "bg-stamp"
+                frames.length > 0 && remainingToRoll === 0 ? "bg-emerald-500" : "bg-stamp"
               }`}
               style={{ width: `${progress}%` }}
             />
@@ -279,22 +351,20 @@ export default function StudioPage() {
           <div className="flex items-center justify-between pt-1">
             <div>
               <div className="font-mono text-[10px] text-muted uppercase">
-                TOTAL ({frames.length} × ₹25)
+                ESTIMATED TOTAL
               </div>
               <div className="font-display text-3xl text-bone">₹{totalPrice}</div>
             </div>
             <button
               onClick={handleAddRoll}
               className={`px-5 py-3 font-mono text-[11px] font-bold tracking-[0.14em] uppercase inline-flex items-center gap-2 transition-colors ${
-                frames.length >= ROLL_SIZE
+                frames.length > 0
                   ? "bg-stamp text-bone hover:bg-stampDark"
                   : "bg-concrete text-muted border border-wire"
               }`}
             >
               <ShoppingBag className="w-3.5 h-3.5" />
-              {frames.length >= ROLL_SIZE
-                ? "ADD ROLL TO BAG"
-                : `NEED ${remainingToRoll} MORE`}
+              {frames.length > 0 ? "ADD ALL TO BAG" : "UPLOAD FIRST"}
             </button>
           </div>
         </div>
@@ -319,7 +389,7 @@ export default function StudioPage() {
         />
         <Upload className="w-7 h-7 text-stamp mx-auto mb-3" />
         <h2 className="font-display text-2xl tracking-wide uppercase">
-          DROP PHOTOS TO PREVIEW IN 2&quot; × 3&quot;
+          DROP PHOTOS TO PREVIEW IN {getFormatMeta(defaultFormat).ratioLabel}
         </h2>
         <p className="text-xs text-muted font-mono mt-1 mb-5">
           JPG / PNG / WEBP · ORIGINAL UN-CROPPED FILES KEPT SAFE FOR ZIP PRINT
@@ -366,9 +436,9 @@ export default function StudioPage() {
                 </div>
               </div>
 
-              {/* Clean 2x3 Preview (zero text printed on the photo!) */}
+              {/* Clean Format-Aware Preview (zero text printed on the photo!) */}
               <div className="flex items-center justify-center bg-[#0d0d0d] border border-wire/70 py-5 px-4">
-                {rollStyle === "instant_film_polaroid" ? (
+                {frame.format === "instant_film_polaroid" ? (
                   <div className="polaroid-frame w-full max-w-[210px] pb-7">
                     <div className="aspect-[2/2.35] w-full overflow-hidden bg-concrete relative">
                       {frame.isSample ? (
@@ -394,7 +464,7 @@ export default function StudioPage() {
                       )}
                     </div>
                   </div>
-                ) : (
+                ) : frame.format === "polaroid" ? (
                   <div className="w-full max-w-[185px] aspect-[2/3] bg-ink border border-wire overflow-hidden shadow-2xl">
                     {frame.isSample ? (
                       <ArchiveArtwork
@@ -418,7 +488,57 @@ export default function StudioPage() {
                       />
                     )}
                   </div>
+                ) : (
+                  <div className="w-full max-w-[195px] aspect-[1/1.414] bg-ink border border-wire p-1.5 overflow-hidden shadow-2xl">
+                    {frame.isSample ? (
+                      <ArchiveArtwork
+                        variant={frame.src as ArtVariant}
+                        code={`FR-${String(index + 1).padStart(2, "0")}`}
+                      />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={frame.src}
+                        alt={`Poster ${index + 1}`}
+                        className={`w-full h-full ${
+                          frame.fitMode === "contain"
+                            ? "object-contain bg-ink"
+                            : "object-cover"
+                        }`}
+                        style={{
+                          objectPosition: `${frame.posX}% ${frame.posY}%`,
+                          transform: `scale(${frame.zoom})`,
+                        }}
+                      />
+                    )}
+                  </div>
                 )}
+              </div>
+
+              {/* Per-frame format & price dropdown */}
+              <div className="space-y-1">
+                <label className="block font-mono text-[9px] text-muted uppercase tracking-[0.12em]">
+                  PRINT SIZE &amp; PRICE
+                </label>
+                <select
+                  value={frame.format}
+                  onChange={(e) => {
+                    const nextFmt = e.target.value as StudioFormat;
+                    updateFrame(frame.id, { format: nextFmt });
+                    setAddedIds((prev) => {
+                      const copy = { ...prev };
+                      delete copy[frame.id];
+                      return copy;
+                    });
+                  }}
+                  className="w-full bg-ink border border-wire px-2.5 py-1.5 font-mono text-[11px] text-bone focus:outline-none focus:border-stamp"
+                >
+                  {STUDIO_FORMATS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
               </div>
 
               {/* Crop / Fit + Zoom controls (for uploaded photos) */}
@@ -529,11 +649,11 @@ export default function StudioPage() {
               >
                 {addedIds[frame.id] ? (
                   <>
-                    <Check className="w-3.5 h-3.5" /> ADDED TO CART — ₹25
+                    <Check className="w-3.5 h-3.5" /> ADDED — ₹{getFormatMeta(frame.format).price}
                   </>
                 ) : (
                   <>
-                    <Plus className="w-3.5 h-3.5" /> ADD — ₹25
+                    <Plus className="w-3.5 h-3.5" /> ADD — ₹{getFormatMeta(frame.format).price}
                   </>
                 )}
               </button>
