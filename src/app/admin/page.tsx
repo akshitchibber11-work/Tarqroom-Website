@@ -125,7 +125,7 @@ interface DbClaimCode {
   claimed_at: string | null;
 }
 
-type SpecialRole = "default" | "admin" | "council";
+type SpecialRole = "default" | "admin" | "council" | "architect";
 
 interface DbProfile {
   id: string;
@@ -141,6 +141,7 @@ export default function AdminPage() {
   const {
     user,
     isAdmin,
+    isArchitect,
     authLoading,
     accessToken,
     signInWithGoogle,
@@ -153,6 +154,7 @@ export default function AdminPage() {
     notify,
   } = useStore();
 
+  const canManageCatalog = isAdmin || isArchitect;
   const [tab, setTab] = React.useState<Tab>("orders");
   const [loading, setLoading] = React.useState(false);
   const [orderSearch, setOrderSearch] = React.useState("");
@@ -229,16 +231,11 @@ export default function AdminPage() {
 
   const loadAll = React.useCallback(async () => {
     const sb = getSupabaseClient();
-    if (!sb || !isAdmin) return;
+    if (!sb || !canManageCatalog) return;
     setLoading(true);
 
-    const [ordersRes, productsRes, foldersRes, subfoldersRes, salesRes, settingsRes, codesRes, membersRes] = await Promise.all([
-      sb
-        .from("orders")
-        .select(
-          "id, order_code, customer_name, customer_email, ig_handle, address, note, subtotal, total_amount, payment_status, fulfillment_status, dispatch_date, xp_awarded, created_at, order_items(id, title_snapshot, variant, quantity, unit_price_snapshot, image_url_snapshot)"
-        )
-        .order("created_at", { ascending: false }),
+    // Architects ONLY fetch catalog, folders, and subcategories (never orders, sales, settings, codes, or profiles)
+    const [productsRes, foldersRes, subfoldersRes] = await Promise.all([
       sb
         .from("products")
         .select("id, slug, title, category, folder_id, subcategory_id, image_url, description, price, offer_tag, stock_qty, xp_reward, is_active")
@@ -251,42 +248,66 @@ export default function AdminPage() {
         .from("subcategories")
         .select("id, category_id, name, slug, description")
         .order("name", { ascending: true }),
-      sb
-        .from("sales")
-        .select("*")
-        .order("created_at", { ascending: false }),
-      sb
-        .from("site_settings")
-        .select("key, value")
-        .eq("key", "snowfall")
-        .maybeSingle(),
-      sb
-        .from("claim_codes")
-        .select("code, xp_reward, perk_text, is_claimed, claimed_at")
-        .order("code", { ascending: true }),
-      sb
-        .from("profiles")
-        .select("id, email, username, level, current_xp, rank, special_role")
-        .order("current_xp", { ascending: false }),
     ]);
 
-    if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
     if (productsRes.data) setProducts(productsRes.data as DbProduct[]);
     if (foldersRes.data) setFolders(foldersRes.data as DbFolder[]);
     if (subfoldersRes.data) setSubfolders(subfoldersRes.data as SubFolder[]);
-    if (salesRes.data) setSalesList(salesRes.data as SaleRule[]);
-    if (settingsRes.data?.value) {
-      setSnowfallOn(Boolean((settingsRes.data.value as { enabled?: boolean }).enabled));
+
+    if (isAdmin) {
+      const [ordersRes, salesRes, settingsRes, codesRes, membersRes] = await Promise.all([
+        sb
+          .from("orders")
+          .select(
+            "id, order_code, customer_name, customer_email, ig_handle, address, note, subtotal, total_amount, payment_status, fulfillment_status, dispatch_date, xp_awarded, created_at, order_items(id, title_snapshot, variant, quantity, unit_price_snapshot, image_url_snapshot)"
+          )
+          .order("created_at", { ascending: false }),
+        sb
+          .from("sales")
+          .select("*")
+          .order("created_at", { ascending: false }),
+        sb
+          .from("site_settings")
+          .select("key, value")
+          .eq("key", "snowfall")
+          .maybeSingle(),
+        sb
+          .from("claim_codes")
+          .select("code, xp_reward, perk_text, is_claimed, claimed_at")
+          .order("code", { ascending: true }),
+        sb
+          .from("profiles")
+          .select("id, email, username, level, current_xp, rank, special_role")
+          .order("current_xp", { ascending: false }),
+      ]);
+
+      if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
+      if (salesRes.data) setSalesList(salesRes.data as SaleRule[]);
+      if (settingsRes.data?.value) {
+        setSnowfallOn(Boolean((settingsRes.data.value as { enabled?: boolean }).enabled));
+      }
+      if (codesRes.data) setCodes(codesRes.data as DbClaimCode[]);
+      if (membersRes.data) setMembers(membersRes.data as DbProfile[]);
     }
-    if (codesRes.data) setCodes(codesRes.data as DbClaimCode[]);
-    if (membersRes.data) setMembers(membersRes.data as DbProfile[]);
 
     setLoading(false);
-  }, [isAdmin]);
+  }, [canManageCatalog, isAdmin]);
 
   React.useEffect(() => {
-    if (isAdmin) loadAll();
-  }, [isAdmin, loadAll]);
+    if (canManageCatalog) loadAll();
+  }, [canManageCatalog, loadAll]);
+
+  // Ensure Architects strictly land on & stay on catalog/upload/folders only
+  React.useEffect(() => {
+    if (
+      isArchitect &&
+      tab !== "catalog" &&
+      tab !== "upload" &&
+      tab !== "folders"
+    ) {
+      setTab("catalog");
+    }
+  }, [isArchitect, tab]);
 
   // Gate 1: Loading auth state
   if (authLoading) {
@@ -322,8 +343,8 @@ export default function AdminPage() {
     );
   }
 
-  // Gate 3: Signed in, NOT an authorized founder email
-  if (!isAdmin) {
+  // Gate 3: Signed in, NOT an authorized founder email or Architect
+  if (!canManageCatalog) {
     return (
       <div className="max-w-lg mx-auto px-4 sm:px-6 py-20 sm:py-24 text-center space-y-6">
         <div className="border border-stamp bg-surface p-7 sm:p-12 space-y-5">
@@ -919,7 +940,9 @@ export default function AdminPage() {
       prev.map((m) => (m.id === member.id ? { ...m, special_role: nextRole } : m))
     );
     const label =
-      nextRole === "council"
+      nextRole === "architect"
+        ? "THE COUNCIL: ARCHITECT"
+        : nextRole === "council"
         ? "THE COUNCIL"
         : nextRole === "admin"
         ? "ADMIN"
@@ -927,7 +950,9 @@ export default function AdminPage() {
     notify(`${member.email} → ${label}`, "stamp");
   };
 
-  const councilMembers = members.filter((m) => m.special_role === "council");
+  const councilMembers = members.filter(
+    (m) => m.special_role === "council" || m.special_role === "architect"
+  );
   const filteredMembers = members.filter((m) => {
     const q = memberSearch.trim().toLowerCase();
     if (!q) return true;
@@ -971,12 +996,16 @@ export default function AdminPage() {
       <div className="space-y-5 pb-6 border-b border-wire">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className="stamp-solid mb-2">LIVE · {user.email}</span>
+            <span className="stamp-solid mb-2">
+              {isAdmin ? `LIVE · ${user.email}` : `ARCHITECT · ${user.email}`}
+            </span>
             <h1 className="font-display text-4xl sm:text-5xl tracking-wide uppercase leading-none">
-              FOUNDER CONSOLE
+              {isAdmin ? "FOUNDER CONSOLE" : "ARCHITECT CONSOLE"}
             </h1>
             <p className="text-[11px] font-mono text-muted mt-2">
-              RLS-LOCKED TO FOUNDER EMAILS. CHANGES SYNC LIVE TO SUPABASE.
+              {isAdmin
+                ? "RLS-LOCKED TO FOUNDER EMAILS. CHANGES SYNC LIVE TO SUPABASE."
+                : "CATALOG-ONLY ACCESS · UPLOAD DESIGNS, FOLDERS & SUBCATEGORIES."}
             </p>
           </div>
 
@@ -990,38 +1019,62 @@ export default function AdminPage() {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 font-mono">
-          <div className="border border-wire bg-surface px-3.5 py-3">
-            <div className="text-[9px] text-muted uppercase">PAID REV</div>
-            <div className="text-xl text-bone font-bold mt-0.5">₹{revenuePaid}</div>
+        {isAdmin ? (
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 font-mono">
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">PAID REV</div>
+              <div className="text-xl text-bone font-bold mt-0.5">₹{revenuePaid}</div>
+            </div>
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">TO VERIFY</div>
+              <div className="text-xl text-stamp font-bold mt-0.5">{pendingVerify}</div>
+            </div>
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">TO PRINT</div>
+              <div className="text-xl text-bone font-bold mt-0.5">{toPrint}</div>
+            </div>
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">LIVE SKUS</div>
+              <div className="text-xl text-bone font-bold mt-0.5">{liveProducts}</div>
+            </div>
           </div>
-          <div className="border border-wire bg-surface px-3.5 py-3">
-            <div className="text-[9px] text-muted uppercase">TO VERIFY</div>
-            <div className="text-xl text-stamp font-bold mt-0.5">{pendingVerify}</div>
+        ) : (
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-3 font-mono">
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">LIVE SKUS</div>
+              <div className="text-xl text-bone font-bold mt-0.5">{liveProducts}</div>
+            </div>
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">FOLDERS</div>
+              <div className="text-xl text-bone font-bold mt-0.5">{folders.length}</div>
+            </div>
+            <div className="border border-wire bg-surface px-3.5 py-3">
+              <div className="text-[9px] text-muted uppercase">SUBCATEGORIES</div>
+              <div className="text-xl text-kraft font-bold mt-0.5">{subfolders.length}</div>
+            </div>
           </div>
-          <div className="border border-wire bg-surface px-3.5 py-3">
-            <div className="text-[9px] text-muted uppercase">TO PRINT</div>
-            <div className="text-xl text-bone font-bold mt-0.5">{toPrint}</div>
-          </div>
-          <div className="border border-wire bg-surface px-3.5 py-3">
-            <div className="text-[9px] text-muted uppercase">LIVE SKUS</div>
-            <div className="text-xl text-bone font-bold mt-0.5">{liveProducts}</div>
-          </div>
-        </div>
+        )}
       </div>
 
-      {/* Scrollable mobile-safe tabs */}
+      {/* Scrollable mobile-safe tabs (Architects strictly see Catalog, Upload, Folders ONLY) */}
       <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 sm:mx-0 sm:px-0">
-        {[
-          { id: "orders" as Tab, label: `ORDERS (${orders.length})`, icon: Package },
-          { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
-          { id: "catalog" as Tab, label: `CATALOG (${products.length})`, icon: Layers },
-          { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
-          { id: "sales" as Tab, label: `SALES (${salesList.length})`, icon: Tag },
-          { id: "appearance" as Tab, label: "APPEARANCE", icon: Snowflake },
-          { id: "members" as Tab, label: `MEMBERS (${members.length})`, icon: Users },
-          { id: "codes" as Tab, label: `CLAIM CODES (${codes.length})`, icon: QrCode },
-        ].map((t) => {
+        {(isAdmin
+          ? [
+              { id: "orders" as Tab, label: `ORDERS (${orders.length})`, icon: Package },
+              { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
+              { id: "catalog" as Tab, label: `CATALOG (${products.length})`, icon: Layers },
+              { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
+              { id: "sales" as Tab, label: `SALES (${salesList.length})`, icon: Tag },
+              { id: "appearance" as Tab, label: "APPEARANCE", icon: Snowflake },
+              { id: "members" as Tab, label: `MEMBERS (${members.length})`, icon: Users },
+              { id: "codes" as Tab, label: `CLAIM CODES (${codes.length})`, icon: QrCode },
+            ]
+          : [
+              { id: "catalog" as Tab, label: `CATALOG (${products.length})`, icon: Layers },
+              { id: "upload" as Tab, label: "UPLOAD DESIGN", icon: Upload },
+              { id: "folders" as Tab, label: `FOLDERS (${folders.length})`, icon: Folder },
+            ]
+        ).map((t) => {
           const Icon = t.icon;
           const active = tab === t.id;
           return (
@@ -1040,8 +1093,8 @@ export default function AdminPage() {
         })}
       </div>
 
-      {/* ORDERS TAB */}
-      {tab === "orders" && (
+      {/* ORDERS TAB (Admin ONLY) */}
+      {isAdmin && tab === "orders" && (
         <div className="space-y-4">
           {/* Search + Status Filter */}
           <div className="flex flex-col sm:flex-row gap-2.5">
@@ -2053,8 +2106,8 @@ export default function AdminPage() {
         );
       })()}
 
-      {/* SALES TAB */}
-      {tab === "sales" && (
+      {/* SALES TAB (Admin ONLY) */}
+      {isAdmin && tab === "sales" && (
         <div className="space-y-6">
           <form
             onSubmit={saveSale}
@@ -2252,8 +2305,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* APPEARANCE TAB */}
-      {tab === "appearance" && (
+      {/* APPEARANCE TAB (Admin ONLY) */}
+      {isAdmin && tab === "appearance" && (
         <div className="border border-wire bg-surface p-6 sm:p-8 max-w-xl space-y-5">
           <div className="space-y-1">
             <span className="stamp-badge">LIVE THEME CONTROLS</span>
@@ -2304,8 +2357,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* CLAIM CODES TAB */}
-      {tab === "codes" && (
+      {/* CLAIM CODES TAB (Admin ONLY) */}
+      {isAdmin && tab === "codes" && (
         <div className="space-y-5">
           <form
             onSubmit={createClaimCode}
@@ -2404,8 +2457,8 @@ export default function AdminPage() {
         </div>
       )}
 
-      {/* MEMBERS & RANKS TAB */}
-      {tab === "members" && (
+      {/* MEMBERS & RANKS TAB (Admin ONLY) */}
+      {isAdmin && tab === "members" && (
         <div className="space-y-6">
           {/* Dedicated The Council Members section */}
           <div className="border border-kraft/60 bg-surface p-5 space-y-4">
@@ -2498,6 +2551,10 @@ export default function AdminPage() {
                             <span className="stamp-solid text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
                               <ShieldCheck className="w-2.5 h-2.5" /> ADMIN
                             </span>
+                          ) : role === "architect" ? (
+                            <span className="bg-bone text-ink font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">
+                              <Crown className="w-2.5 h-2.5 text-stamp" /> ARCHITECT
+                            </span>
                           ) : role === "council" ? (
                             <span className="bg-kraft text-ink font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">
                               <Crown className="w-2.5 h-2.5" /> THE COUNCIL
@@ -2518,6 +2575,7 @@ export default function AdminPage() {
                           [
                             { id: "default" as SpecialRole, label: "DEFAULT" },
                             { id: "council" as SpecialRole, label: "THE COUNCIL" },
+                            { id: "architect" as SpecialRole, label: "ARCHITECT" },
                             { id: "admin" as SpecialRole, label: "ADMIN" },
                           ] as const
                         ).map((opt) => {
@@ -2529,7 +2587,9 @@ export default function AdminPage() {
                               onClick={() => updateMemberRole(m, opt.id)}
                               className={`px-3 py-1.5 font-mono text-[10px] tracking-[0.12em] uppercase border transition-colors disabled:cursor-default ${
                                 active
-                                  ? opt.id === "council"
+                                  ? opt.id === "architect"
+                                    ? "bg-bone text-ink border-bone font-bold"
+                                    : opt.id === "council"
                                     ? "bg-kraft text-ink border-kraft font-bold"
                                     : opt.id === "admin"
                                     ? "bg-stamp text-bone border-stamp font-bold"

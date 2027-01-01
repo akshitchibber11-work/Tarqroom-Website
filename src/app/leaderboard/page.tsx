@@ -10,7 +10,7 @@ interface LeaderboardEntry {
   level: number;
   current_xp: number;
   rank: string;
-  special_role?: "default" | "admin" | "council";
+  special_role?: "default" | "admin" | "council" | "architect";
 }
 
 export default function LeaderboardPage() {
@@ -109,6 +109,10 @@ export default function LeaderboardPage() {
                     {entry.special_role === "admin" ? (
                       <span className="stamp-solid text-[8px] py-0.5 px-1.5 inline-flex items-center gap-1">
                         <ShieldCheck className="w-2.5 h-2.5" /> ADMIN
+                      </span>
+                    ) : entry.special_role === "architect" ? (
+                      <span className="bg-bone text-ink border border-bone font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">
+                        <Crown className="w-2.5 h-2.5 text-stamp" /> THE COUNCIL: ARCHITECT
                       </span>
                     ) : entry.special_role === "council" ? (
                       <span className="bg-kraft text-ink border border-kraft font-mono text-[8px] font-bold tracking-[0.14em] uppercase py-0.5 px-1.5 inline-flex items-center gap-1">

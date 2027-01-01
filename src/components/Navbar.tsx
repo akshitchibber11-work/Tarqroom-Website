@@ -27,12 +27,14 @@ const BASE_NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
-  const { cartCount, setCartOpen, setAuthOpen, user, profile, isAdmin } = useStore();
+  const { cartCount, setCartOpen, setAuthOpen, user, profile, isAdmin, isArchitect } = useStore();
   const [mobileOpen, setMobileOpen] = React.useState(false);
   const [profileCardOpen, setProfileCardOpen] = React.useState(false);
 
   const navLinks = isAdmin
     ? [...BASE_NAV_LINKS, { href: "/admin", label: "ADMIN" }]
+    : isArchitect
+    ? [...BASE_NAV_LINKS, { href: "/admin", label: "ARCHITECT" }]
     : BASE_NAV_LINKS;
 
   return (
@@ -205,6 +207,8 @@ export function Navbar() {
                 { href: "/leaderboard", label: "LEADERBOARD", icon: Trophy },
                 ...(isAdmin
                   ? [{ href: "/admin", label: "ADMIN CONSOLE", icon: ShieldCheck }]
+                  : isArchitect
+                  ? [{ href: "/admin", label: "ARCHITECT CONSOLE", icon: ShieldCheck }]
                   : []),
               ].map((item) => {
                 const Icon = item.icon;

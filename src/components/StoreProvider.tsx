@@ -41,6 +41,7 @@ interface StoreContextValue {
   profile: ProfileRecord | null;
   accessToken: string | null;
   isAdmin: boolean;
+  isArchitect: boolean;
   authLoading: boolean;
   cartOpen: boolean;
   authOpen: boolean;
@@ -280,6 +281,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   };
 
   const isAdmin = isAdminEmail(user?.email);
+  const isArchitect = !isAdmin && profile?.special_role === "architect";
 
   useEffect(() => {
     if (!hydrated) return;
@@ -397,6 +399,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         profile,
         accessToken,
         isAdmin,
+        isArchitect,
         authLoading,
         cartOpen,
         authOpen,

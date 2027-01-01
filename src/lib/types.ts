@@ -143,7 +143,7 @@ export interface ProfileRecord {
   level: number;
   current_xp: number;
   rank: string;
-  special_role?: "default" | "admin" | "council";
+  special_role?: "default" | "admin" | "council" | "architect";
   created_at: string;
 }
 
