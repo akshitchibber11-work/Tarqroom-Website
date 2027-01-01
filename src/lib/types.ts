@@ -36,6 +36,15 @@ export interface CategoryFolder {
   created_at?: string;
 }
 
+export interface SubFolder {
+  id: string;
+  category_id: string;
+  name: string;
+  slug: string;
+  description: string;
+  created_at?: string;
+}
+
 export type RawProductCategory =
   | "instant_film_polaroid"
   | "polaroid"
@@ -72,6 +81,7 @@ export interface Product {
   category: ProductCategory;
   rawCategory?: RawProductCategory;
   folderId?: string | null;
+  subcategoryId?: string | null;
   art: ArtVariant;
   accentHex: string;
   imageUrl?: string; // Used when admin uploads a custom image

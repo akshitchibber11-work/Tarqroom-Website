@@ -7,6 +7,7 @@ import {
   fetchCategoriesFromSupabase,
   fetchProductsFromSupabase,
   fetchSiteSettings,
+  fetchSubcategoriesFromSupabase,
 } from "@/lib/supabase";
 import { getSupabaseClient, isAdminEmail } from "@/lib/supabaseClient";
 import { playPaperSlide, playShutterClick, playStampThud } from "@/lib/sound";
@@ -18,6 +19,7 @@ import type {
   Product,
   ProfileRecord,
   SaleRule,
+  SubFolder,
   UserSession,
 } from "@/lib/types";
 
@@ -30,6 +32,7 @@ interface ToastMessage {
 interface StoreContextValue {
   products: Product[];
   folders: CategoryFolder[];
+  subfolders: SubFolder[];
   sales: SaleRule[];
   snowfallEnabled: boolean;
   cart: CartItem[];
@@ -51,6 +54,7 @@ interface StoreContextValue {
   refreshProfile: () => Promise<void>;
   refreshProducts: () => Promise<void>;
   refreshFolders: () => Promise<void>;
+  refreshSubfolders: () => Promise<void>;
   refreshSiteSettings: () => Promise<void>;
   refreshSales: () => Promise<void>;
   addToCart: (item: CartItem) => void;
@@ -79,6 +83,7 @@ const STORAGE_KEYS = {
 export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [products, setProducts] = useState<Product[]>(INITIAL_PRODUCTS);
   const [folders, setFolders] = useState<CategoryFolder[]>([]);
+  const [subfolders, setSubfolders] = useState<SubFolder[]>([]);
   const [sales, setSales] = useState<SaleRule[]>([]);
   const [snowfallEnabled, setSnowfallEnabled] = useState(false);
   const [cart, setCart] = useState<CartItem[]>([]);
@@ -143,6 +148,11 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setFolders(remoteFolders);
   };
 
+  const refreshSubfolders = async () => {
+    const remoteSubfolders = await fetchSubcategoriesFromSupabase();
+    setSubfolders(remoteSubfolders);
+  };
+
   const refreshSiteSettings = async () => {
     const settings = await fetchSiteSettings();
     setSnowfallEnabled(settings.snowfallEnabled);
@@ -174,6 +184,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     let active = true;
     refreshProducts();
     refreshFolders();
+    refreshSubfolders();
     refreshSiteSettings();
     refreshSales();
 
@@ -377,6 +388,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       value={{
         products,
         folders,
+        subfolders,
         sales,
         snowfallEnabled,
         cart,
@@ -398,6 +410,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         refreshProfile,
         refreshProducts,
         refreshFolders,
+        refreshSubfolders,
         refreshSiteSettings,
         refreshSales,
         addToCart,

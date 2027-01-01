@@ -16,6 +16,7 @@ import type {
   ProductVariant,
   RawProductCategory,
   SaleRule,
+  SubFolder,
   UserSession,
 } from "./types";
 
@@ -35,6 +36,7 @@ interface SupabaseProductRow {
   description?: string | null;
   category: string;
   folder_id?: string | null;
+  subcategory_id?: string | null;
   art?: ArtVariant | null;
   accent_hex?: string | null;
   image_path?: string | null;
@@ -116,6 +118,7 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
         category: cat,
         rawCategory: row.category as RawProductCategory,
         folderId: row.folder_id ?? null,
+        subcategoryId: row.subcategory_id ?? null,
         art: row.art ?? (cat === "posters" ? "red-darkroom" : cat === "blind-drops" ? "blind-envelope" : "after-hours"),
         accentHex: row.accent_hex ?? "#D92B2B",
         imageUrl: resolveSupabaseDesignUrl(row.image_url ?? row.image_path),
@@ -157,6 +160,27 @@ export async function fetchCategoriesFromSupabase(): Promise<CategoryFolder[]> {
     if (!res.ok) return [];
     const rows = await res.json();
     return Array.isArray(rows) ? (rows as CategoryFolder[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function fetchSubcategoriesFromSupabase(): Promise<SubFolder[]> {
+  if (!isSupabaseConfigured) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/subcategories?select=id,category_id,name,slug,description,created_at&order=name.asc`,
+      {
+        headers: {
+          apikey: SUPABASE_ANON_KEY,
+          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        },
+        cache: "no-store",
+      }
+    );
+    if (!res.ok) return [];
+    const rows = await res.json();
+    return Array.isArray(rows) ? (rows as SubFolder[]) : [];
   } catch {
     return [];
   }

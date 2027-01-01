@@ -16,13 +16,15 @@ const TABS: { id: "all" | ProductCategory; label: string }[] = [
 ];
 
 function ShopContent() {
-  const { products, folders } = useStore();
+  const { products, folders, subfolders } = useStore();
   const searchParams = useSearchParams();
   const initialCat = (searchParams.get("cat") as "all" | ProductCategory) || "all";
   const initialFolder = searchParams.get("folder") || "all";
+  const initialSub = searchParams.get("sub") || "all";
 
   const [category, setCategory] = React.useState<"all" | ProductCategory>(initialCat);
   const [folderId, setFolderId] = React.useState<string>(initialFolder);
+  const [subfolderId, setSubfolderId] = React.useState<string>(initialSub);
   const [query, setQuery] = React.useState("");
   const [isMobile, setIsMobile] = React.useState(false);
   const [visibleCount, setVisibleCount] = React.useState(16);
@@ -42,25 +44,37 @@ function ShopContent() {
 
   React.useEffect(() => {
     setVisibleCount(pageSize);
-  }, [category, folderId, query, pageSize]);
+  }, [category, folderId, subfolderId, query, pageSize]);
 
   React.useEffect(() => {
     const paramCat = searchParams.get("cat") as "all" | ProductCategory | null;
     if (paramCat) setCategory(paramCat);
     const paramFolder = searchParams.get("folder");
     if (paramFolder) setFolderId(paramFolder);
+    const paramSub = searchParams.get("sub");
+    if (paramSub) setSubfolderId(paramSub);
   }, [searchParams]);
+
+  const activeSubfolders =
+    folderId === "all"
+      ? []
+      : subfolders.filter((s) => s.category_id === folderId);
+  const activeFolderObj = folders.find((f) => f.id === folderId);
 
   const filtered = products.filter((p) => {
     const matchCat = category === "all" || p.category === category;
     const matchFolder = folderId === "all" || p.folderId === folderId;
+    const matchSub =
+      subfolderId === "all" ||
+      folderId === "all" ||
+      p.subcategoryId === subfolderId;
     const q = query.trim().toLowerCase();
     const matchQuery =
       !q ||
       p.title.toLowerCase().includes(q) ||
       p.code.toLowerCase().includes(q) ||
       p.subtitle.toLowerCase().includes(q);
-    return matchCat && matchFolder && matchQuery;
+    return matchCat && matchFolder && matchSub && matchQuery;
   });
 
   return (
@@ -114,33 +128,73 @@ function ShopContent() {
 
       {/* Folder chips (dynamic from Supabase `public.categories`) */}
       {folders.length > 0 && (
-        <div className="flex gap-2 overflow-x-auto pb-6 -mx-4 px-4 sm:mx-0 sm:px-0">
-          <button
-            onClick={() => setFolderId("all")}
-            className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
-              folderId === "all"
-                ? "border-bone bg-bone text-ink font-bold"
-                : "border-wire bg-ink text-muted hover:text-bone hover:border-bone"
-            }`}
-          >
-            <Folder className="w-3 h-3" /> ALL FOLDERS
-          </button>
-          {folders.map((f) => {
-            const active = folderId === f.id;
-            return (
+        <div className="space-y-2.5 pb-6">
+          <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+            <button
+              onClick={() => {
+                setFolderId("all");
+                setSubfolderId("all");
+              }}
+              className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
+                folderId === "all"
+                  ? "border-bone bg-bone text-ink font-bold"
+                  : "border-wire bg-ink text-muted hover:text-bone hover:border-bone"
+              }`}
+            >
+              <Folder className="w-3 h-3" /> ALL FOLDERS
+            </button>
+            {folders.map((f) => {
+              const active = folderId === f.id;
+              return (
+                <button
+                  key={f.id}
+                  onClick={() => {
+                    setFolderId(f.id);
+                    setSubfolderId("all");
+                  }}
+                  className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
+                    active
+                      ? "border-stamp bg-stamp/15 text-stamp font-bold"
+                      : "border-wire bg-ink text-bone/80 hover:border-stamp hover:text-stamp"
+                  }`}
+                >
+                  <Folder className="w-3 h-3" /> {f.name}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Row 3: Sub-folder chips (progressive reveal — only when active folder has subfolders) */}
+          {activeSubfolders.length > 0 && (
+            <div className="flex gap-2 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
               <button
-                key={f.id}
-                onClick={() => setFolderId(f.id)}
-                className={`shrink-0 px-3 py-1.5 font-mono text-[10px] tracking-[0.14em] uppercase border inline-flex items-center gap-1.5 transition-colors ${
-                  active
-                    ? "border-stamp bg-stamp/15 text-stamp font-bold"
-                    : "border-wire bg-ink text-bone/80 hover:border-stamp hover:text-stamp"
+                onClick={() => setSubfolderId("all")}
+                className={`shrink-0 px-2.5 py-1 font-mono text-[10px] tracking-[0.12em] uppercase border transition-colors ${
+                  subfolderId === "all"
+                    ? "border-kraft bg-kraft text-ink font-bold"
+                    : "border-wire bg-surface text-muted hover:text-bone hover:border-kraft"
                 }`}
               >
-                <Folder className="w-3 h-3" /> {f.name}
+                ALL {activeFolderObj?.name ?? "SUBFOLDERS"}
               </button>
-            );
-          })}
+              {activeSubfolders.map((sf) => {
+                const active = subfolderId === sf.id;
+                return (
+                  <button
+                    key={sf.id}
+                    onClick={() => setSubfolderId(sf.id)}
+                    className={`shrink-0 px-2.5 py-1 font-mono text-[10px] tracking-[0.12em] uppercase border transition-colors ${
+                      active
+                        ? "border-kraft bg-kraft/20 text-kraft font-bold"
+                        : "border-wire bg-surface text-bone/80 hover:border-kraft hover:text-kraft"
+                    }`}
+                  >
+                    ↳ {sf.name}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

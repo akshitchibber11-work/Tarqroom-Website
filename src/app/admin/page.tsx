@@ -32,7 +32,7 @@ import {
   SUPABASE_DESIGNS_BUCKET,
 } from "@/lib/supabaseClient";
 import { useStore } from "@/components/StoreProvider";
-import type { SaleRule } from "@/lib/types";
+import type { SaleRule, SubFolder } from "@/lib/types";
 
 type Tab =
   | "orders"
@@ -99,6 +99,7 @@ interface DbProduct {
   title: string;
   category: ProductCat;
   folder_id: string | null;
+  subcategory_id: string | null;
   image_url: string;
   description: string;
   price: number;
@@ -145,6 +146,7 @@ export default function AdminPage() {
     signOut,
     refreshProducts,
     refreshFolders,
+    refreshSubfolders,
     refreshSiteSettings,
     refreshSales,
     notify,
@@ -158,6 +160,8 @@ export default function AdminPage() {
   const [orders, setOrders] = React.useState<DbOrder[]>([]);
   const [products, setProducts] = React.useState<DbProduct[]>([]);
   const [folders, setFolders] = React.useState<DbFolder[]>([]);
+  const [subfolders, setSubfolders] = React.useState<SubFolder[]>([]);
+  const [newSubNames, setNewSubNames] = React.useState<Record<string, string>>({});
   const [salesList, setSalesList] = React.useState<SaleRule[]>([]);
   const [snowfallOn, setSnowfallOn] = React.useState(false);
   const [codes, setCodes] = React.useState<DbClaimCode[]>([]);
@@ -184,6 +188,7 @@ export default function AdminPage() {
   const [slug, setSlug] = React.useState("");
   const [category, setCategory] = React.useState<ProductCat>("polaroid");
   const [selectedFolderId, setSelectedFolderId] = React.useState<string>("");
+  const [selectedSubfolderId, setSelectedSubfolderId] = React.useState<string>("");
   const [price, setPrice] = React.useState(225);
   const [stockQty, setStockQty] = React.useState(30);
   const [xpReward, setXpReward] = React.useState(25);
@@ -219,7 +224,7 @@ export default function AdminPage() {
     if (!sb || !isAdmin) return;
     setLoading(true);
 
-    const [ordersRes, productsRes, foldersRes, salesRes, settingsRes, codesRes, membersRes] = await Promise.all([
+    const [ordersRes, productsRes, foldersRes, subfoldersRes, salesRes, settingsRes, codesRes, membersRes] = await Promise.all([
       sb
         .from("orders")
         .select(
@@ -228,11 +233,15 @@ export default function AdminPage() {
         .order("created_at", { ascending: false }),
       sb
         .from("products")
-        .select("id, slug, title, category, folder_id, image_url, description, price, offer_tag, stock_qty, xp_reward, is_active")
+        .select("id, slug, title, category, folder_id, subcategory_id, image_url, description, price, offer_tag, stock_qty, xp_reward, is_active")
         .order("created_at", { ascending: false }),
       sb
         .from("categories")
         .select("id, name, slug, description")
+        .order("name", { ascending: true }),
+      sb
+        .from("subcategories")
+        .select("id, category_id, name, slug, description")
         .order("name", { ascending: true }),
       sb
         .from("sales")
@@ -256,6 +265,7 @@ export default function AdminPage() {
     if (ordersRes.data) setOrders(ordersRes.data as DbOrder[]);
     if (productsRes.data) setProducts(productsRes.data as DbProduct[]);
     if (foldersRes.data) setFolders(foldersRes.data as DbFolder[]);
+    if (subfoldersRes.data) setSubfolders(subfoldersRes.data as SubFolder[]);
     if (salesRes.data) setSalesList(salesRes.data as SaleRule[]);
     if (settingsRes.data?.value) {
       setSnowfallOn(Boolean((settingsRes.data.value as { enabled?: boolean }).enabled));
@@ -547,6 +557,7 @@ export default function AdminPage() {
         title: title.trim().toUpperCase(),
         category,
         folder_id: selectedFolderId || null,
+        subcategory_id: selectedFolderId && selectedSubfolderId ? selectedSubfolderId : null,
         image_url: pub.publicUrl,
         description: description.trim(),
         price: Number(price),
@@ -562,6 +573,7 @@ export default function AdminPage() {
       setTitle("");
       setSlug("");
       setSelectedFolderId("");
+      setSelectedSubfolderId("");
       setDescription("");
       setOfferTag("");
       setFile(null);
@@ -632,17 +644,80 @@ export default function AdminPage() {
     const value = nextFolderId || null;
     const { error } = await sb
       .from("products")
-      .update({ folder_id: value })
+      .update({ folder_id: value, subcategory_id: null })
       .eq("id", p.id);
     if (error) {
       notify(error.message, "stamp");
       return;
     }
     setProducts((prev) =>
-      prev.map((row) => (row.id === p.id ? { ...row, folder_id: value } : row))
+      prev.map((row) =>
+        row.id === p.id ? { ...row, folder_id: value, subcategory_id: null } : row
+      )
     );
     await refreshProducts();
     notify("MOVED TO FOLDER", "stamp");
+  };
+
+  const assignSubfolder = async (p: DbProduct, nextSubId: string) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    const value = nextSubId || null;
+    const { error } = await sb
+      .from("products")
+      .update({ subcategory_id: value })
+      .eq("id", p.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setProducts((prev) =>
+      prev.map((row) => (row.id === p.id ? { ...row, subcategory_id: value } : row))
+    );
+    await refreshProducts();
+    notify("SUB-FOLDER UPDATED", "stamp");
+  };
+
+  const createSubfolder = async (folder: DbFolder) => {
+    const sb = getSupabaseClient();
+    const rawName = (newSubNames[folder.id] ?? "").trim();
+    if (!sb || !rawName) return;
+    const cleanSlug = rawName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "");
+    const { error } = await sb.from("subcategories").insert({
+      category_id: folder.id,
+      name: rawName,
+      slug: cleanSlug,
+      description: "",
+    });
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setNewSubNames((prev) => ({ ...prev, [folder.id]: "" }));
+    await loadAll();
+    await refreshSubfolders();
+    notify(`SUB-FOLDER CREATED: ${rawName.toUpperCase()}`, "stamp");
+  };
+
+  const deleteSubfolder = async (sf: SubFolder) => {
+    const sb = getSupabaseClient();
+    if (!sb) return;
+    if (!window.confirm(`Delete sub-folder "${sf.name}"? Designs inside stay safe.`)) return;
+    const { error } = await sb.from("subcategories").delete().eq("id", sf.id);
+    if (error) {
+      notify(error.message, "stamp");
+      return;
+    }
+    setSubfolders((prev) => prev.filter((row) => row.id !== sf.id));
+    setProducts((prev) =>
+      prev.map((p) => (p.subcategory_id === sf.id ? { ...p, subcategory_id: null } : p))
+    );
+    await refreshSubfolders();
+    await refreshProducts();
+    notify("SUB-FOLDER DELETED");
   };
 
   const createFolder = async (e: React.FormEvent) => {
@@ -680,10 +755,14 @@ export default function AdminPage() {
       return;
     }
     setFolders((prev) => prev.filter((row) => row.id !== f.id));
+    setSubfolders((prev) => prev.filter((s) => s.category_id !== f.id));
     setProducts((prev) =>
-      prev.map((p) => (p.folder_id === f.id ? { ...p, folder_id: null } : p))
+      prev.map((p) =>
+        p.folder_id === f.id ? { ...p, folder_id: null, subcategory_id: null } : p
+      )
     );
     await refreshFolders();
+    await refreshSubfolders();
     await refreshProducts();
     notify("FOLDER DELETED");
   };
@@ -1416,7 +1495,7 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div>
                 <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
                   OFFER / BADGE TAG (OPTIONAL)
@@ -1430,19 +1509,44 @@ export default function AdminPage() {
               </div>
               <div>
                 <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
-                  FOLDER / CATEGORY (E.G. MUSIC)
+                  FOLDER (E.G. MUSIC)
                 </label>
                 <select
                   value={selectedFolderId}
-                  onChange={(e) => setSelectedFolderId(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedFolderId(e.target.value);
+                    setSelectedSubfolderId("");
+                  }}
                   className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone"
                 >
                   <option value="">No Folder (Unfiled)</option>
                   {folders.map((f) => (
                     <option key={f.id} value={f.id}>
-                      📁 {f.name}
+                      {f.name}
                     </option>
                   ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
+                  SUB-FOLDER (OPTIONAL)
+                </label>
+                <select
+                  disabled={!selectedFolderId}
+                  value={selectedSubfolderId}
+                  onChange={(e) => setSelectedSubfolderId(e.target.value)}
+                  className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone disabled:opacity-45"
+                >
+                  <option value="">
+                    {selectedFolderId ? "None (Top of Folder)" : "Pick Folder First"}
+                  </option>
+                  {subfolders
+                    .filter((sf) => sf.category_id === selectedFolderId)
+                    .map((sf) => (
+                      <option key={sf.id} value={sf.id}>
+                        ↳ {sf.name}
+                      </option>
+                    ))}
                 </select>
               </div>
             </div>
@@ -1502,19 +1606,37 @@ export default function AdminPage() {
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
-                  <div className="flex items-center justify-between gap-2">
-                    <select
-                      value={p.folder_id ?? ""}
-                      onChange={(e) => assignFolder(p, e.target.value)}
-                      className="flex-1 min-w-0 bg-ink border border-wire px-2 py-1 text-[10px] text-bone"
-                    >
-                      <option value="">No Folder</option>
-                      {folders.map((f) => (
-                        <option key={f.id} value={f.id}>
-                          {f.name}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex-1 min-w-0 space-y-1.5">
+                      <select
+                        value={p.folder_id ?? ""}
+                        onChange={(e) => assignFolder(p, e.target.value)}
+                        className="w-full bg-ink border border-wire px-2 py-1 text-[10px] text-bone"
+                      >
+                        <option value="">No Folder</option>
+                        {folders.map((f) => (
+                          <option key={f.id} value={f.id}>
+                            {f.name}
+                          </option>
+                        ))}
+                      </select>
+                      {p.folder_id && subfolders.some((sf) => sf.category_id === p.folder_id) && (
+                        <select
+                          value={p.subcategory_id ?? ""}
+                          onChange={(e) => assignSubfolder(p, e.target.value)}
+                          className="w-full bg-ink border border-kraft/40 px-2 py-1 text-[10px] text-kraft"
+                        >
+                          <option value="">No Sub-folder</option>
+                          {subfolders
+                            .filter((sf) => sf.category_id === p.folder_id)
+                            .map((sf) => (
+                              <option key={sf.id} value={sf.id}>
+                                ↳ {sf.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
+                    </div>
                     <button
                       onClick={() => toggleActive(p)}
                       className={
@@ -1580,11 +1702,11 @@ export default function AdminPage() {
                       <div className="text-[9px] text-muted">{p.slug}</div>
                     </td>
                     <td className="px-4 py-2.5 uppercase text-muted">{p.category}</td>
-                    <td className="px-4 py-2.5">
+                    <td className="px-4 py-2.5 space-y-1">
                       <select
                         value={p.folder_id ?? ""}
                         onChange={(e) => assignFolder(p, e.target.value)}
-                        className="bg-ink border border-wire px-2 py-1 text-[10px] text-bone max-w-[140px]"
+                        className="block bg-ink border border-wire px-2 py-1 text-[10px] text-bone max-w-[140px] w-full"
                       >
                         <option value="">Unfiled</option>
                         {folders.map((f) => (
@@ -1593,6 +1715,22 @@ export default function AdminPage() {
                           </option>
                         ))}
                       </select>
+                      {p.folder_id && subfolders.some((sf) => sf.category_id === p.folder_id) && (
+                        <select
+                          value={p.subcategory_id ?? ""}
+                          onChange={(e) => assignSubfolder(p, e.target.value)}
+                          className="block bg-ink border border-kraft/40 px-2 py-1 text-[10px] text-kraft max-w-[140px] w-full"
+                        >
+                          <option value="">No sub-folder</option>
+                          {subfolders
+                            .filter((sf) => sf.category_id === p.folder_id)
+                            .map((sf) => (
+                              <option key={sf.id} value={sf.id}>
+                                ↳ {sf.name}
+                              </option>
+                            ))}
+                        </select>
+                      )}
                     </td>
                     <td className="px-4 py-2.5 text-bone">₹{p.price}</td>
                     <td className="px-4 py-2.5 text-stamp">+{p.xp_reward}</td>
@@ -1715,6 +1853,55 @@ export default function AdminPage() {
                     </p>
                   )}
 
+                  {/* Sub-folders inside this parent folder */}
+                  <div className="space-y-2.5 pt-2 border-t border-wire/70">
+                    <div className="font-mono text-[9px] tracking-[0.14em] text-muted uppercase">
+                      SUB-FOLDERS ({subfolders.filter((sf) => sf.category_id === f.id).length})
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {subfolders
+                        .filter((sf) => sf.category_id === f.id)
+                        .map((sf) => (
+                          <span
+                            key={sf.id}
+                            className="inline-flex items-center gap-1.5 bg-ink border border-kraft/50 text-kraft px-2 py-1 font-mono text-[10px]"
+                          >
+                            <span>↳ {sf.name}</span>
+                            <button
+                              type="button"
+                              onClick={() => deleteSubfolder(sf)}
+                              className="text-muted hover:text-stamp"
+                              aria-label={`Delete sub-folder ${sf.name}`}
+                            >
+                              <X className="w-2.5 h-2.5" />
+                            </button>
+                          </span>
+                        ))}
+                    </div>
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        createSubfolder(f);
+                      }}
+                      className="flex gap-1.5"
+                    >
+                      <input
+                        value={newSubNames[f.id] ?? ""}
+                        onChange={(e) =>
+                          setNewSubNames((prev) => ({ ...prev, [f.id]: e.target.value }))
+                        }
+                        placeholder="Add sub-folder (e.g. Radiohead)"
+                        className="flex-1 min-w-0 bg-ink border border-wire px-2.5 py-1.5 font-mono text-[10px] text-bone placeholder:text-muted/60 focus:outline-none focus:border-kraft"
+                      />
+                      <button
+                        type="submit"
+                        className="shrink-0 bg-kraft text-ink px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase hover:opacity-90"
+                      >
+                        + ADD
+                      </button>
+                    </form>
+                  </div>
+
                   <div className="pt-3 border-t border-wire flex items-center justify-between font-mono text-[10px]">
                     <span className="text-bone font-bold">
                       {count} DESIGN{count === 1 ? "" : "S"}
@@ -1722,6 +1909,7 @@ export default function AdminPage() {
                     <button
                       onClick={() => {
                         setSelectedFolderId(f.id);
+                        setSelectedSubfolderId("");
                         setTab("upload");
                       }}
                       className="text-stamp hover:underline uppercase"
