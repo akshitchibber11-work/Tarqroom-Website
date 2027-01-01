@@ -38,8 +38,8 @@ export function Navbar() {
   return (
     <>
       <header className="sticky top-0 z-50 bg-ink/95 backdrop-blur-md border-b border-wire">
-      {/* Raw marquee strip (GPU-accelerated for smooth mobile + desktop) */}
-      <div className="bg-bone text-ink overflow-hidden py-1.5 border-b border-ink">
+      {/* Raw marquee strip (desktop/tablet only — hidden on mobile to reduce distraction) */}
+      <div className="hidden md:block bg-bone text-ink overflow-hidden py-1.5 border-b border-ink">
         <div className="marquee-track font-mono text-[10px] sm:text-[11px] tracking-[0.2em] uppercase font-medium">
           {[0, 1].map((loop) => (
             <div key={loop} className="flex items-center gap-8 pr-8 shrink-0">
