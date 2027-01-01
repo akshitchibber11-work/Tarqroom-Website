@@ -107,7 +107,7 @@ export async function fetchProductsFromSupabase(): Promise<Product[] | null> {
           : typeof row.stock === "number"
           ? row.stock
           : 25;
-      const basePrice = typeof row.price === "number" && row.price > 0 ? row.price : cat === "posters" ? 70 : 225;
+      const basePrice = typeof row.price === "number" && row.price > 0 ? row.price : cat === "posters" ? 70 : 25;
       return {
         id: row.id,
         slug: row.slug,

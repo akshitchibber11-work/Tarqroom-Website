@@ -191,7 +191,7 @@ export default function AdminPage() {
   const [category, setCategory] = React.useState<ProductCat>("polaroid");
   const [selectedFolderId, setSelectedFolderId] = React.useState<string>("");
   const [selectedSubfolderId, setSelectedSubfolderId] = React.useState<string>("");
-  const [price, setPrice] = React.useState(225);
+  const [price, setPrice] = React.useState(25);
   const [stockQty, setStockQty] = React.useState(30);
   const [xpReward, setXpReward] = React.useState(25);
   const [offerTag, setOfferTag] = React.useState("");
@@ -1467,7 +1467,19 @@ export default function AdminPage() {
                 </label>
                 <select
                   value={category}
-                  onChange={(e) => setCategory(e.target.value as ProductCat)}
+                  onChange={(e) => {
+                    const next = e.target.value as ProductCat;
+                    setCategory(next);
+                    if (next === "instant_film_polaroid" || next === "polaroid") {
+                      setPrice(25);
+                    } else if (next === "poster_a5") {
+                      setPrice(45);
+                    } else if (next === "poster_a4") {
+                      setPrice(70);
+                    } else if (next === "poster_a3") {
+                      setPrice(90);
+                    }
+                  }}
                   className="w-full bg-ink border border-wire px-2.5 py-2.5 font-mono text-[11px] text-bone"
                 >
                   <option value="instant_film_polaroid">Instant Film Polaroid</option>
