@@ -24,6 +24,7 @@ import {
   Users,
   Crown,
   ShieldCheck,
+  ArrowLeft,
 } from "lucide-react";
 import JSZip from "jszip";
 import {
@@ -162,6 +163,7 @@ export default function AdminPage() {
   const [folders, setFolders] = React.useState<DbFolder[]>([]);
   const [subfolders, setSubfolders] = React.useState<SubFolder[]>([]);
   const [newSubNames, setNewSubNames] = React.useState<Record<string, string>>({});
+  const [openedFolderId, setOpenedFolderId] = React.useState<string | null>(null);
   const [salesList, setSalesList] = React.useState<SaleRule[]>([]);
   const [snowfallOn, setSnowfallOn] = React.useState(false);
   const [codes, setCodes] = React.useState<DbClaimCode[]>([]);
@@ -756,6 +758,7 @@ export default function AdminPage() {
     }
     setFolders((prev) => prev.filter((row) => row.id !== f.id));
     setSubfolders((prev) => prev.filter((s) => s.category_id !== f.id));
+    if (openedFolderId === f.id) setOpenedFolderId(null);
     setProducts((prev) =>
       prev.map((p) =>
         p.folder_id === f.id ? { ...p, folder_id: null, subcategory_id: null } : p
@@ -1495,7 +1498,7 @@ export default function AdminPage() {
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
                 <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
                   OFFER / BADGE TAG (OPTIONAL)
@@ -1507,47 +1510,50 @@ export default function AdminPage() {
                   className="w-full bg-ink border border-wire px-3.5 py-2.5 font-mono text-xs text-bone"
                 />
               </div>
-              <div>
-                <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
-                  FOLDER (E.G. MUSIC)
-                </label>
-                <select
-                  value={selectedFolderId}
-                  onChange={(e) => {
-                    setSelectedFolderId(e.target.value);
-                    setSelectedSubfolderId("");
-                  }}
-                  className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone"
-                >
-                  <option value="">No Folder (Unfiled)</option>
-                  {folders.map((f) => (
-                    <option key={f.id} value={f.id}>
-                      {f.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
-                  SUB-FOLDER (OPTIONAL)
-                </label>
-                <select
-                  disabled={!selectedFolderId}
-                  value={selectedSubfolderId}
-                  onChange={(e) => setSelectedSubfolderId(e.target.value)}
-                  className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone disabled:opacity-45"
-                >
-                  <option value="">
-                    {selectedFolderId ? "None (Top of Folder)" : "Pick Folder First"}
-                  </option>
-                  {subfolders
-                    .filter((sf) => sf.category_id === selectedFolderId)
-                    .map((sf) => (
-                      <option key={sf.id} value={sf.id}>
-                        ↳ {sf.name}
+              <div className="space-y-3">
+                <div>
+                  <label className="block font-mono text-[10px] text-muted uppercase mb-1.5">
+                    FOLDER / CATEGORY (E.G. MUSIC)
+                  </label>
+                  <select
+                    value={selectedFolderId}
+                    onChange={(e) => {
+                      setSelectedFolderId(e.target.value);
+                      setSelectedSubfolderId("");
+                    }}
+                    className="w-full bg-ink border border-wire px-3 py-2.5 font-mono text-xs text-bone"
+                  >
+                    <option value="">No Folder (Unfiled)</option>
+                    {folders.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.name}
                       </option>
                     ))}
-                </select>
+                  </select>
+                </div>
+
+                {selectedFolderId &&
+                  subfolders.some((sf) => sf.category_id === selectedFolderId) && (
+                    <div>
+                      <label className="block font-mono text-[10px] text-kraft uppercase mb-1.5">
+                        SUBCATEGORY
+                      </label>
+                      <select
+                        value={selectedSubfolderId}
+                        onChange={(e) => setSelectedSubfolderId(e.target.value)}
+                        className="w-full bg-ink border border-kraft/60 px-3 py-2.5 font-mono text-xs text-bone focus:outline-none focus:border-kraft"
+                      >
+                        <option value="">None (Top of Folder)</option>
+                        {subfolders
+                          .filter((sf) => sf.category_id === selectedFolderId)
+                          .map((sf) => (
+                            <option key={sf.id} value={sf.id}>
+                              {sf.name}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
               </div>
             </div>
 
@@ -1781,148 +1787,240 @@ export default function AdminPage() {
       )}
 
       {/* FOLDERS TAB (CATEGORY FOLDERS LIKE MUSIC, CINEMA, CARS...) */}
-      {tab === "folders" && (
-        <div className="space-y-5">
-          <form
-            onSubmit={createFolder}
-            className="border border-wire bg-surface p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
-          >
-            <div className="sm:col-span-4">
-              <label className="block font-mono text-[9px] text-muted uppercase mb-1">
-                NEW FOLDER NAME
-              </label>
-              <input
-                required
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                placeholder="e.g. Music, Anime, Cars"
-                className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
-              />
-            </div>
-            <div className="sm:col-span-6">
-              <label className="block font-mono text-[9px] text-muted uppercase mb-1">
-                SHORT DESCRIPTION (OPTIONAL)
-              </label>
-              <input
-                value={newFolderDesc}
-                onChange={(e) => setNewFolderDesc(e.target.value)}
-                placeholder="What kind of designs belong in this folder?"
-                className="w-full bg-ink border border-wire px-3 py-2 text-xs text-bone"
-              />
-            </div>
-            <button
-              type="submit"
-              className="sm:col-span-2 bg-stamp text-bone py-2.5 sm:py-2 font-mono text-[10px] font-bold tracking-[0.14em] uppercase hover:bg-stampDark inline-flex items-center justify-center gap-1.5"
-            >
-              <FolderPlus className="w-3.5 h-3.5" /> CREATE
-            </button>
-          </form>
+      {tab === "folders" && (() => {
+        const openedFolder = openedFolderId
+          ? folders.find((f) => f.id === openedFolderId) ?? null
+          : null;
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {folders.map((f) => {
-              const count = products.filter((p) => p.folder_id === f.id).length;
-              return (
-                <div
-                  key={f.id}
-                  className="border border-wire bg-surface p-5 flex flex-col justify-between gap-4 hover:border-bone transition-colors"
+        if (openedFolder) {
+          const folderSubs = subfolders.filter(
+            (sf) => sf.category_id === openedFolder.id
+          );
+          const folderProducts = products.filter(
+            (p) => p.folder_id === openedFolder.id
+          );
+          return (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <button
+                  type="button"
+                  onClick={() => setOpenedFolderId(null)}
+                  className="inline-flex items-center gap-1.5 font-mono text-[11px] tracking-[0.14em] uppercase text-muted hover:text-bone border border-wire px-3 py-2 bg-surface"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <Folder className="w-5 h-5 text-stamp shrink-0" />
-                      <div className="min-w-0">
-                        <div className="font-display text-2xl tracking-wide text-bone leading-none truncate">
-                          {f.name}
-                        </div>
-                        <div className="font-mono text-[9px] text-muted mt-1">
-                          /{f.slug}
-                        </div>
-                      </div>
-                    </div>
-                    <button
-                      onClick={() => deleteFolder(f)}
-                      className="text-muted hover:text-stamp p-1"
-                      aria-label={`Delete folder ${f.name}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
+                  <ArrowLeft className="w-3.5 h-3.5" /> BACK TO FOLDERS
+                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedFolderId(openedFolder.id);
+                      setSelectedSubfolderId("");
+                      setTab("upload");
+                    }}
+                    className="bg-stamp text-bone px-4 py-2 font-mono text-[10px] font-bold tracking-[0.14em] uppercase hover:bg-stampDark"
+                  >
+                    + UPLOAD DESIGN HERE
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteFolder(openedFolder)}
+                    className="border border-wire text-muted hover:border-stamp hover:text-stamp p-2"
+                    aria-label={`Delete folder ${openedFolder.name}`}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
 
-                  {f.description && (
-                    <p className="text-xs text-muted leading-relaxed">
-                      {f.description}
-                    </p>
-                  )}
-
-                  {/* Sub-folders inside this parent folder */}
-                  <div className="space-y-2.5 pt-2 border-t border-wire/70">
-                    <div className="font-mono text-[9px] tracking-[0.14em] text-muted uppercase">
-                      SUB-FOLDERS ({subfolders.filter((sf) => sf.category_id === f.id).length})
+              <div className="border border-wire bg-surface p-5 sm:p-6 space-y-5">
+                <div className="flex items-center gap-3 pb-4 border-b border-wire">
+                  <Folder className="w-6 h-6 text-stamp shrink-0" />
+                  <div>
+                    <h2 className="font-display text-3xl sm:text-4xl tracking-wide text-bone leading-none">
+                      {openedFolder.name}
+                    </h2>
+                    <div className="font-mono text-[10px] text-muted mt-1">
+                      /{openedFolder.slug} · {folderProducts.length} design
+                      {folderProducts.length === 1 ? "" : "s"} ·{" "}
+                      {folderSubs.length} subcategor
+                      {folderSubs.length === 1 ? "y" : "ies"}
                     </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {subfolders
-                        .filter((sf) => sf.category_id === f.id)
-                        .map((sf) => (
-                          <span
-                            key={sf.id}
-                            className="inline-flex items-center gap-1.5 bg-ink border border-kraft/50 text-kraft px-2 py-1 font-mono text-[10px]"
-                          >
-                            <span>↳ {sf.name}</span>
-                            <button
-                              type="button"
-                              onClick={() => deleteSubfolder(sf)}
-                              className="text-muted hover:text-stamp"
-                              aria-label={`Delete sub-folder ${sf.name}`}
-                            >
-                              <X className="w-2.5 h-2.5" />
-                            </button>
-                          </span>
-                        ))}
-                    </div>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        createSubfolder(f);
-                      }}
-                      className="flex gap-1.5"
-                    >
-                      <input
-                        value={newSubNames[f.id] ?? ""}
-                        onChange={(e) =>
-                          setNewSubNames((prev) => ({ ...prev, [f.id]: e.target.value }))
-                        }
-                        placeholder="Add sub-folder (e.g. Radiohead)"
-                        className="flex-1 min-w-0 bg-ink border border-wire px-2.5 py-1.5 font-mono text-[10px] text-bone placeholder:text-muted/60 focus:outline-none focus:border-kraft"
-                      />
-                      <button
-                        type="submit"
-                        className="shrink-0 bg-kraft text-ink px-2.5 py-1.5 font-mono text-[10px] font-bold uppercase hover:opacity-90"
-                      >
-                        + ADD
-                      </button>
-                    </form>
-                  </div>
-
-                  <div className="pt-3 border-t border-wire flex items-center justify-between font-mono text-[10px]">
-                    <span className="text-bone font-bold">
-                      {count} DESIGN{count === 1 ? "" : "S"}
-                    </span>
-                    <button
-                      onClick={() => {
-                        setSelectedFolderId(f.id);
-                        setSelectedSubfolderId("");
-                        setTab("upload");
-                      }}
-                      className="text-stamp hover:underline uppercase"
-                    >
-                      + ADD DESIGN
-                    </button>
                   </div>
                 </div>
-              );
-            })}
+
+                {/* Create Subcategory Form */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    createSubfolder(openedFolder);
+                  }}
+                  className="flex flex-col sm:flex-row gap-2.5"
+                >
+                  <input
+                    required
+                    value={newSubNames[openedFolder.id] ?? ""}
+                    onChange={(e) =>
+                      setNewSubNames((prev) => ({
+                        ...prev,
+                        [openedFolder.id]: e.target.value,
+                      }))
+                    }
+                    placeholder={`Create subcategory inside ${openedFolder.name} (e.g. Naruto, Radiohead)`}
+                    className="flex-1 bg-ink border border-wire px-3.5 py-2.5 font-mono text-xs text-bone placeholder:text-muted/60 focus:outline-none focus:border-kraft"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-kraft text-ink px-5 py-2.5 font-mono text-[10px] font-bold tracking-[0.14em] uppercase hover:opacity-90 shrink-0"
+                  >
+                    + CREATE SUBCATEGORY
+                  </button>
+                </form>
+
+                {/* Subcategories Grid */}
+                {folderSubs.length === 0 ? (
+                  <div className="border border-dashed border-wire bg-ink/50 py-10 text-center font-mono text-[11px] text-muted uppercase">
+                    No subcategories yet. Create one above.
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {folderSubs.map((sf) => {
+                      const sfCount = products.filter(
+                        (p) => p.subcategory_id === sf.id
+                      ).length;
+                      return (
+                        <div
+                          key={sf.id}
+                          className="border border-kraft/40 bg-ink p-4 flex items-center justify-between gap-3"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-display text-xl text-kraft tracking-wide truncate">
+                              ↳ {sf.name}
+                            </div>
+                            <div className="font-mono text-[10px] text-muted mt-0.5">
+                              {sfCount} design{sfCount === 1 ? "" : "s"}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => deleteSubfolder(sf)}
+                            className="text-muted hover:text-stamp p-1.5 border border-wire hover:border-stamp"
+                            aria-label={`Delete subcategory ${sf.name}`}
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          );
+        }
+
+        return (
+          <div className="space-y-5">
+            <form
+              onSubmit={createFolder}
+              className="border border-wire bg-surface p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-12 gap-3 items-end"
+            >
+              <div className="sm:col-span-4">
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  NEW FOLDER NAME
+                </label>
+                <input
+                  required
+                  value={newFolderName}
+                  onChange={(e) => setNewFolderName(e.target.value)}
+                  placeholder="e.g. Music, Anime, Cars"
+                  className="w-full bg-ink border border-wire px-3 py-2 font-mono text-xs text-bone"
+                />
+              </div>
+              <div className="sm:col-span-6">
+                <label className="block font-mono text-[9px] text-muted uppercase mb-1">
+                  SHORT DESCRIPTION (OPTIONAL)
+                </label>
+                <input
+                  value={newFolderDesc}
+                  onChange={(e) => setNewFolderDesc(e.target.value)}
+                  placeholder="What kind of designs belong in this folder?"
+                  className="w-full bg-ink border border-wire px-3 py-2 text-xs text-bone"
+                />
+              </div>
+              <button
+                type="submit"
+                className="sm:col-span-2 bg-stamp text-bone py-2.5 sm:py-2 font-mono text-[10px] font-bold tracking-[0.14em] uppercase hover:bg-stampDark inline-flex items-center justify-center gap-1.5"
+              >
+                <FolderPlus className="w-3.5 h-3.5" /> CREATE
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              {folders.map((f) => {
+                const count = products.filter((p) => p.folder_id === f.id).length;
+                const subCount = subfolders.filter(
+                  (sf) => sf.category_id === f.id
+                ).length;
+                return (
+                  <div
+                    key={f.id}
+                    onClick={() => setOpenedFolderId(f.id)}
+                    role="button"
+                    tabIndex={0}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        setOpenedFolderId(f.id);
+                      }
+                    }}
+                    className="border border-wire bg-surface p-5 flex flex-col justify-between gap-4 hover:border-stamp transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <Folder className="w-5 h-5 text-stamp shrink-0" />
+                        <div className="min-w-0">
+                          <div className="font-display text-2xl tracking-wide text-bone leading-none truncate">
+                            {f.name}
+                          </div>
+                          <div className="font-mono text-[9px] text-muted mt-1">
+                            /{f.slug} · {subCount} subcategor
+                            {subCount === 1 ? "y" : "ies"}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteFolder(f);
+                        }}
+                        className="text-muted hover:text-stamp p-1"
+                        aria-label={`Delete folder ${f.name}`}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+
+                    {f.description && (
+                      <p className="text-xs text-muted leading-relaxed">
+                        {f.description}
+                      </p>
+                    )}
+
+                    <div className="pt-3 border-t border-wire flex items-center justify-between font-mono text-[10px]">
+                      <span className="text-bone font-bold">
+                        {count} DESIGN{count === 1 ? "" : "S"}
+                      </span>
+                      <span className="text-kraft uppercase font-bold">
+                        OPEN FOLDER →
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* SALES TAB */}
       {tab === "sales" && (

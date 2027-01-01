@@ -73,7 +73,7 @@ function getInitialFormat(raw?: RawProductCategory, fallbackPrice?: number): Raw
 
 export default function ProductDetailPage() {
   const params = useParams<{ slug: string }>();
-  const { products, addToCart } = useStore();
+  const { products, subfolders, addToCart } = useStore();
 
   const decodedSlug = React.useMemo(() => {
     try {
@@ -122,6 +122,10 @@ export default function ProductDetailPage() {
 
   const activeFormat =
     FORMAT_OPTIONS.find((f) => f.id === formatId) ?? FORMAT_OPTIONS[3];
+
+  const productSubfolder = product.subcategoryId
+    ? subfolders.find((sf) => sf.id === product.subcategoryId)
+    : undefined;
 
   const related = products
     .filter((p) => p.id !== product.id && p.category === product.category)
@@ -217,6 +221,14 @@ export default function ProductDetailPage() {
           <div className="mt-5 font-mono text-[10px] tracking-[0.14em] text-muted uppercase">
             {activeFormat.label} · 300 GSM Card Stock
           </div>
+          {productSubfolder && (
+            <Link
+              href={`/shop?folder=${encodeURIComponent(productSubfolder.category_id)}&sub=${encodeURIComponent(productSubfolder.id)}`}
+              className="mt-4 inline-flex items-center gap-1.5 font-mono text-xs text-stamp hover:text-bone underline underline-offset-4 transition-colors"
+            >
+              View Similar Designs from {productSubfolder.name} →
+            </Link>
+          )}
         </div>
 
         {/* Details & Format Switcher */}
