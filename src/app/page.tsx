@@ -60,38 +60,50 @@ const POLAROID_USES = [
 export default function HomePage() {
   const { products, sales, addToCart, user, setAuthOpen } = useStore();
 
-  const polaroidFeatured = products
+  const realDesigns = React.useMemo(
+    () =>
+      products.filter(
+        (p) =>
+          !p.slug.startsWith("custom-") &&
+          p.imageUrl &&
+          /^https?:\/\//i.test(p.imageUrl) &&
+          !p.imageUrl.includes("tarqroom-logo.png")
+      ),
+    [products]
+  );
+
+  const polaroidFeatured = realDesigns
     .filter((p) => p.category !== "posters" && p.featured)
     .slice(0, 6);
-  const posters = products.filter((p) => p.category === "posters").slice(0, 4);
-  const blindDrop = products.find((p) => p.category === "blind-drops");
+  const posters = realDesigns.filter((p) => p.category === "posters").slice(0, 4);
+  const blindDrop = realDesigns.find((p) => p.category === "blind-drops");
 
-  // Rotate 3 random products from the live database every 30 seconds
+  // Rotate 3 random REAL uploaded designs from the database every 30 seconds
   const pickThree = React.useCallback((list: typeof products) => {
     if (list.length <= 3) return list;
     const shuffled = [...list].sort(() => Math.random() - 0.5);
     return shuffled.slice(0, 3);
   }, []);
 
-  const [heroTriplet, setHeroTriplet] = React.useState(() => products.slice(0, 3));
+  const [heroTriplet, setHeroTriplet] = React.useState(() => realDesigns.slice(0, 3));
   const [tripletFade, setTripletFade] = React.useState(false);
 
   React.useEffect(() => {
-    if (products.length === 0) return;
-    setHeroTriplet(pickThree(products));
+    if (realDesigns.length === 0) return;
+    setHeroTriplet(pickThree(realDesigns));
     const interval = window.setInterval(() => {
       setTripletFade(true);
       window.setTimeout(() => {
-        setHeroTriplet(pickThree(products));
+        setHeroTriplet(pickThree(realDesigns));
         setTripletFade(false);
       }, 280);
     }, 30000);
     return () => window.clearInterval(interval);
-  }, [products, pickThree]);
+  }, [realDesigns, pickThree]);
 
-  const card1 = heroTriplet[0] ?? products[0];
-  const card2 = heroTriplet[1] ?? products[1] ?? products[0];
-  const card3 = heroTriplet[2] ?? products[2] ?? products[0];
+  const card1 = heroTriplet[0] ?? realDesigns[0];
+  const card2 = heroTriplet[1] ?? realDesigns[1] ?? realDesigns[0];
+  const card3 = heroTriplet[2] ?? realDesigns[2] ?? realDesigns[0];
 
   return (
     <div className="bg-ink text-bone">
